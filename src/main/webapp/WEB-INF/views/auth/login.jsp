@@ -72,6 +72,12 @@
                     </div>
                 </c:if>
 
+                <c:if test="${empty error and param.message == 'registered'}">
+                    <div class="alert alert-success" role="status">
+                        Đăng ký thành công, hãy đăng nhập
+                    </div>
+                </c:if>
+
                 <form id="loginForm" action="${pageContext.request.contextPath}/login" method="POST" novalidate>
                     <!-- Tên đăng nhập -->
                     <div class="input-group">

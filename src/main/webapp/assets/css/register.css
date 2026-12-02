@@ -1,0 +1,367 @@
+/* --- BIẾN MÀU & CSS RESET (Chuyển từ design/khachhang/dangky.html) --- */
+:root {
+    --bg-dark: #0F172A;       /* Đen than (Nền trái) */
+    --primary-green: #10B981; /* Xanh ngọc (Nút, điểm nhấn) */
+    --hover-green: #059669;   /* Xanh ngọc đậm (Hover) */
+    --text-white: #FFFFFF;    /* Chữ trắng trên nền tối */
+    --text-dark: #111827;     /* Chữ đen than (Chính) */
+    --text-gray: #6B7280;     /* Chữ xám (Phụ) */
+    --bg-light: #FFFFFF;      /* Nền trắng (Phải) */
+    --input-bg: #F9FAFB;      /* Nền ô nhập liệu */
+    --border-color: #E5E7EB;  /* Viền ô nhập liệu */
+    --danger: #EF4444;        /* Màu báo lỗi */
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+body, html {
+    height: 100%;
+    width: 100%;
+    background-color: var(--bg-light);
+}
+
+/* --- BỐ CỤC CHÍNH (Split-screen) --- */
+.login-wrapper {
+    display: flex;
+    min-height: 100vh;
+    width: 100%;
+}
+
+/* --- CỘT TRÁI (NỀN NAVY - QUYỀN LỢI THÀNH VIÊN) --- */
+.login-left {
+    flex: 1;
+    background-color: var(--bg-dark);
+    color: var(--text-white);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 40px 60px;
+    position: relative;
+}
+
+.left-logo {
+    font-size: 24px;
+    font-weight: bold;
+    color: var(--primary-green);
+    text-decoration: none;
+}
+
+.left-content {
+    max-width: 400px;
+    margin: 0 auto;
+    text-align: left;
+    margin-top: -100px;
+}
+
+.left-title {
+    font-size: 32px;
+    font-weight: 800;
+    margin-bottom: 16px;
+    line-height: 1.2;
+}
+
+.left-subtitle {
+    font-size: 16px;
+    color: #D1D5DB;
+    margin-bottom: 40px;
+}
+
+.benefits-card {
+    border: 1px solid var(--primary-green);
+    border-radius: 12px;
+    padding: 24px;
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.benefits-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    color: var(--primary-green);
+}
+
+.benefits-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 14px;
+    list-style: none;
+}
+
+.benefits-list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.benefits-list li svg {
+    color: var(--primary-green);
+    flex-shrink: 0;
+}
+
+.left-footer {
+    font-size: 12px;
+    color: #9CA3AF;
+    text-align: left;
+}
+
+/* --- CỘT PHẢI (NỀN TRẮNG - FORM ĐĂNG KÝ) --- */
+.login-right {
+    flex: 1;
+    background-color: var(--bg-light);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 40px;
+}
+
+.login-form-container {
+    max-width: 400px;
+    margin: 0 auto;
+    width: 100%;
+}
+
+.right-title {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text-dark);
+    margin-bottom: 10px;
+    text-align: center;
+}
+
+.right-subtitle {
+    font-size: 14px;
+    color: var(--text-gray);
+    margin-bottom: 30px;
+    text-align: center;
+}
+
+/* Thông báo lỗi / trạng thái phía server */
+.alert {
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.4;
+    margin-bottom: 20px;
+    border: 1px solid transparent;
+}
+
+.alert-error {
+    background-color: #FEF2F2;
+    border-color: #FECACA;
+    color: #991B1B;
+}
+
+.alert-success {
+    background-color: #ECFDF5;
+    border-color: #A7F3D0;
+    color: #065F46;
+}
+
+.input-group {
+    margin-bottom: 20px;
+}
+
+.input-label {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-dark);
+    margin-bottom: 8px;
+}
+
+.input-field {
+    width: 100%;
+    padding: 14px 16px;
+    font-size: 15px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background-color: var(--input-bg);
+    color: var(--text-dark);
+    transition: border-color 0.2s;
+}
+
+.input-field:focus {
+    outline: none;
+    border-color: var(--primary-green);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+}
+
+/* Ô mật khẩu có nút hiện/ẩn */
+.password-wrap {
+    position: relative;
+}
+
+.password-wrap .input-field {
+    padding-right: 48px;
+}
+
+.toggle-password {
+    position: absolute;
+    right: 4px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: none;
+    border: none;
+    border-radius: 8px;
+    color: var(--text-gray);
+    cursor: pointer;
+}
+
+.toggle-password:hover {
+    color: var(--text-dark);
+}
+
+.toggle-password:focus-visible {
+    outline: 2px solid var(--primary-green);
+}
+
+/* Báo lỗi dưới từng ô */
+.input-group.invalid .input-field {
+    border-color: var(--danger);
+}
+
+.error-text {
+    display: none;
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--danger);
+}
+
+.input-group.invalid .error-text,
+.error-text.show {
+    display: block;
+}
+
+/* Thanh đo độ mạnh mật khẩu */
+.strength {
+    margin-top: 10px;
+}
+
+.strength-bar {
+    display: flex;
+    gap: 6px;
+}
+
+.strength-bar span {
+    flex: 1;
+    height: 4px;
+    border-radius: 2px;
+    background-color: var(--border-color);
+    transition: background-color 0.2s;
+}
+
+.strength-text {
+    margin-top: 6px;
+    min-height: 18px;
+    font-size: 13px;
+    color: var(--text-gray);
+}
+
+.strength[data-level="1"] .strength-bar span:nth-child(-n+1) { background-color: #EF4444; }
+.strength[data-level="2"] .strength-bar span:nth-child(-n+2) { background-color: #F59E0B; }
+.strength[data-level="3"] .strength-bar span:nth-child(-n+3) { background-color: #84CC16; }
+.strength[data-level="4"] .strength-bar span:nth-child(-n+4) { background-color: var(--primary-green); }
+
+/* Checkbox điều khoản */
+.terms {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-dark);
+    cursor: pointer;
+}
+
+.terms input {
+    width: 16px;
+    height: 16px;
+    margin-top: 2px;
+    accent-color: var(--primary-green);
+    flex-shrink: 0;
+}
+
+.terms a {
+    color: var(--primary-green);
+    font-weight: 500;
+    text-decoration: none;
+}
+
+.terms a:hover {
+    text-decoration: underline;
+}
+
+.terms-group {
+    margin-bottom: 20px;
+}
+
+/* Nút Đăng ký chính (giống .btn-login) */
+.btn-login {
+    width: 100%;
+    padding: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #FFFFFF;
+    background-color: var(--primary-green);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    margin-bottom: 24px;
+}
+
+.btn-login:hover {
+    background-color: var(--hover-green);
+}
+
+.register-link {
+    text-align: center;
+    font-size: 14px;
+    color: var(--text-dark);
+}
+
+.register-link a {
+    color: var(--primary-green);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.register-link a:hover {
+    text-decoration: underline;
+}
+
+/* --- RESPONSIVE MOBILE (Breakpoint: 768px) --- */
+@media (max-width: 768px) {
+    .login-wrapper {
+        flex-direction: column;
+    }
+
+    .login-left {
+        display: none;
+    }
+
+    .login-right {
+        justify-content: center;
+        padding: 20px;
+        min-height: 100vh;
+    }
+
+    .login-form-container {
+        max-width: 100%;
+        padding: 30px;
+        background-color: white;
+        border-radius: 12px;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+    }
+}
