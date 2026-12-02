@@ -1,0 +1,5 @@
+# Cau hinh ket noi Microsoft SQL Server (Mau)
+db.driver=com.microsoft.sqlserver.jdbc.SQLServerDriver
+db.url=jdbc:sqlserver://localhost:1433;databaseName=QLBHDTnew;encrypt=true;trustServerCertificate=true
+db.user=sa
+db.password=<mat_khau_sa>

@@ -1,0 +1,292 @@
+/* --- BIẾN MÀU & CSS RESET (Chuyển từ design/khachhang/login.html) --- */
+:root {
+    --bg-dark: #0F172A;       /* Đen than (Nền trái) */
+    --primary-green: #10B981; /* Xanh ngọc (Nút, điểm nhấn) */
+    --hover-green: #059669;   /* Xanh ngọc đậm (Hover) */
+    --text-white: #FFFFFF;    /* Chữ trắng trên nền tối */
+    --text-dark: #111827;     /* Chữ đen than (Chính) */
+    --text-gray: #6B7280;     /* Chữ xám (Phụ) */
+    --bg-light: #FFFFFF;      /* Nền trắng (Phải) */
+    --input-bg: #F9FAFB;      /* Nền ô nhập liệu */
+    --border-color: #E5E7EB;  /* Viền ô nhập liệu */
+    --error-red: #DC2626;     /* Đỏ báo lỗi */
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+body, html {
+    height: 100%;
+    width: 100%;
+    background-color: var(--bg-light);
+}
+
+/* --- BỐ CỤC CHÍNH (Split-screen) --- */
+.login-wrapper {
+    display: flex;
+    min-height: 100vh;
+    width: 100%;
+}
+
+/* --- CỘT TRÁI (NỀN ĐEN - QUYỀN LỢI THÀNH VIÊN) --- */
+.login-left {
+    flex: 1;
+    background-color: var(--bg-dark);
+    color: var(--text-white);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between; /* Đẩy footer xuống dưới */
+    padding: 40px 60px;
+    position: relative;
+}
+
+/* Logo nhỏ góc trái */
+.left-logo {
+    font-size: 24px;
+    font-weight: bold;
+    color: var(--primary-green);
+    text-decoration: none;
+}
+
+/* Khối nội dung chính giữa cột trái */
+.left-content {
+    max-width: 400px;
+    margin: 0 auto; /* Canh giữa */
+    text-align: left;
+    margin-top: -100px; /* Cân chỉnh lên trên một chút so với giữa màn hình */
+}
+
+.left-title {
+    font-size: 32px;
+    font-weight: 800;
+    margin-bottom: 16px;
+    line-height: 1.2;
+}
+
+.left-subtitle {
+    font-size: 16px;
+    color: #D1D5DB; /* Xám sáng hơn trên nền tối */
+    margin-bottom: 40px;
+}
+
+/* Thẻ quyền lợi thành viên (Viền xanh) */
+.benefits-card {
+    border: 1px solid var(--primary-green);
+    border-radius: 12px;
+    padding: 24px;
+    background-color: rgba(255, 255, 255, 0.05); /* Nền kính mờ nhẹ */
+}
+
+.benefits-title {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 16px;
+    color: var(--primary-green);
+}
+
+.benefits-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 14px;
+}
+
+.benefits-list li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.benefits-list li svg {
+    color: var(--primary-green);
+    flex-shrink: 0;
+}
+
+/* Footer nhỏ cột trái */
+.left-footer {
+    font-size: 12px;
+    color: #9CA3AF;
+    text-align: left;
+}
+
+/* --- CỘT PHẢI (NỀN TRẮNG - FORM ĐĂNG NHẬP) --- */
+.login-right {
+    flex: 1;
+    background-color: var(--bg-light);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 40px;
+}
+
+.login-form-container {
+    max-width: 400px;
+    margin: 0 auto;
+    width: 100%;
+}
+
+.right-title {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text-dark);
+    margin-bottom: 10px;
+    text-align: center;
+}
+
+.right-subtitle {
+    font-size: 14px;
+    color: var(--text-gray);
+    margin-bottom: 30px;
+    text-align: center;
+}
+
+/* Thông báo lỗi / trạng thái */
+.alert {
+    padding: 12px 14px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.4;
+    margin-bottom: 20px;
+    border: 1px solid transparent;
+}
+
+.alert-error {
+    background-color: #FEF2F2;
+    border-color: #FECACA;
+    color: #991B1B;
+}
+
+.alert-success {
+    background-color: #ECFDF5;
+    border-color: #A7F3D0;
+    color: #065F46;
+}
+
+/* Group input */
+.input-group {
+    margin-bottom: 20px;
+}
+
+.input-label {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-dark);
+    margin-bottom: 8px;
+}
+
+.input-field {
+    width: 100%;
+    padding: 14px 16px;
+    font-size: 15px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background-color: var(--input-bg);
+    color: var(--text-dark);
+    transition: border-color 0.2s;
+}
+
+.input-field:focus {
+    outline: none;
+    border-color: var(--primary-green);
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1);
+}
+
+.input-field.is-invalid {
+    border-color: var(--error-red);
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+}
+
+.field-error {
+    display: none;
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--error-red);
+}
+
+.field-error.is-visible {
+    display: block;
+}
+
+/* Quên mật khẩu */
+.forgot-password {
+    text-align: right;
+    margin-top: -10px;
+    margin-bottom: 20px;
+}
+
+.forgot-password a {
+    font-size: 13px;
+    color: var(--primary-green);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.forgot-password a:hover {
+    text-decoration: underline;
+}
+
+/* Nút Đăng nhập chính */
+.btn-login {
+    width: 100%;
+    padding: 14px;
+    font-size: 16px;
+    font-weight: 600;
+    color: #FFFFFF;
+    background-color: var(--primary-green);
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    margin-bottom: 24px;
+}
+
+.btn-login:hover {
+    background-color: var(--hover-green);
+}
+
+/* Link Đăng ký */
+.register-link {
+    text-align: center;
+    font-size: 14px;
+    color: var(--text-dark);
+}
+
+.register-link a {
+    color: var(--primary-green);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.register-link a:hover {
+    text-decoration: underline;
+}
+
+/* --- RESPONSIVE MOBILE (Breakpoint: 768px) --- */
+@media (max-width: 768px) {
+    .login-wrapper {
+        flex-direction: column; /* Chuyển thành 1 cột */
+    }
+
+    .login-left {
+        display: none; /* Ẩn cột trái trên mobile để tập trung vào form */
+    }
+
+    .login-right {
+        justify-content: center;
+        padding: 20px;
+        min-height: 100vh;
+    }
+
+    .login-form-container {
+        max-width: 100%;
+        padding: 30px;
+        background-color: white;
+        border-radius: 12px;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+    }
+}

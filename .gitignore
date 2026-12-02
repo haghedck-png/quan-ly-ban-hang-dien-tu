@@ -1,0 +1,56 @@
+# Sensitive Database Configuration
+db.properties
+src/main/resources/db.properties
+
+# Maven & Cargo Tomcat runtime
+target/
+.cargo/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+dependency-reduced-pom.xml
+buildNumber.properties
+.mvn/timing.properties
+.mvn/wrapper/maven-wrapper.jar
+mvn.cmd
+
+# Compiled bytecode & legacy non-Maven output
+*.class
+/WEB-INF/
+/index.jsp
+
+# Design mockups (excluded per project setup)
+design/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# Eclipse IDE
+.metadata/
+bin/
+tmp/
+*.tmp
+*.bak
+*.swp
+*~.nib
+local.properties
+.settings/
+.loadpath
+.recommenders
+.project
+.classpath
+
+# VS Code & Local Agent / Graph Tools
+.vscode/
+.agents/
+graphify-out/
+
+# OS
+Thumbs.db
+[Dd]esktop.ini
+.DS_Store
