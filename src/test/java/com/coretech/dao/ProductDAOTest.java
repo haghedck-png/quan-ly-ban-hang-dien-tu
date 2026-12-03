@@ -173,4 +173,72 @@ class ProductDAOTest {
         // 5. Xác nhận bảng Products giữ nguyên đúng 12 dòng dữ liệu mẫu
         assertEquals(12L, productDAO.countFiltered(null, null, null));
     }
+
+    @Test
+    void truyVanCongKhai_anSanPhamNgungBanVaGopDanhMucConVaSapXep() {
+        // 1. Tổng sản phẩm công khai phải là 11 (ẩn ID 12 is_available = 0, vẫn có ID 5 hết hàng)
+        assertEquals(11L, productDAO.countPublicProducts(null, null),
+                "Phía khách hàng chỉ được thấy 11 sản phẩm đang bán (is_available = 1)");
+
+        // 2. findPublicById ẩn ID 12, hiển thị ID 5 kèm categoryName
+        assertNull(productDAO.findPublicById(12), "Sản phẩm ngừng bán (ID 12) phải trả null");
+        Product msi = productDAO.findPublicById(5);
+        assertNotNull(msi, "Sản phẩm hết hàng nhưng đang bán (ID 5) vẫn hiển thị công khai");
+        assertEquals("MSI Katana 15", msi.getProductName());
+        assertEquals(0, msi.getStockQuantity());
+        assertEquals("Laptop gaming", msi.getCategoryName());
+
+        // 3. Lọc theo danh mục cha tự động gộp sản phẩm ở danh mục con
+        // Laptop (id=2) gồm 3 sản phẩm thuộc id=8 (1) và id=9 (2)
+        assertEquals(3L, productDAO.countPublicProducts(null, 2));
+        List<Product> laptops = productDAO.findPublicProducts(null, 2, "newest", 1, 10);
+        assertEquals(3, laptops.size());
+
+        // Linh kiện máy tính (id=3) gồm 3 sản phẩm thuộc id=10, 11, 12
+        assertEquals(3L, productDAO.countPublicProducts(null, 3));
+        List<Product> components = productDAO.findPublicProducts(null, 3, "newest", 1, 10);
+        assertEquals(3, components.size());
+
+        // Lọc từ khóa trên specs ("RTX") -> đúng 2 laptop gaming
+        assertEquals(2L, productDAO.countPublicProducts("RTX", null));
+        List<Product> rtxProducts = productDAO.findPublicProducts("RTX", null, "newest", 1, 10);
+        assertEquals(2, rtxProducts.size());
+
+        // 4. Kiểm tra sắp xếp price_asc và price_desc đúng thứ tự
+        List<Product> asc = productDAO.findPublicProducts(null, null, "price_asc", 1, 12);
+        assertEquals(11, asc.size());
+        for (int i = 1; i < asc.size(); i++) {
+            assertTrue(asc.get(i - 1).getPrice().compareTo(asc.get(i).getPrice()) <= 0,
+                    "price_asc phải tăng dần theo giá");
+        }
+
+        List<Product> desc = productDAO.findPublicProducts(null, null, "price_desc", 1, 12);
+        assertEquals(11, desc.size());
+        for (int i = 1; i < desc.size(); i++) {
+            assertTrue(desc.get(i - 1).getPrice().compareTo(desc.get(i).getPrice()) >= 0,
+                    "price_desc phải giảm dần theo giá");
+        }
+
+        // 5. Chống tràn int offset khi page = Integer.MAX_VALUE
+        List<Product> overflow = assertDoesNotThrow(
+                () -> productDAO.findPublicProducts(null, null, "newest", Integer.MAX_VALUE, 10));
+        assertTrue(overflow.isEmpty());
+
+        // 6. Sản phẩm nổi bật và sản phẩm liên quan
+        List<Product> featured = productDAO.findFeaturedPublicProducts(6);
+        assertEquals(6, featured.size());
+        for (Product p : featured) {
+            assertTrue(p.isAvailable());
+            assertNotNull(p.getCategoryName());
+            assertNotEquals(12, p.getProductId());
+        }
+
+        // Xem Dell Inspiron 15 (id=3, cat=8, cha=2 Laptop) -> gợi ý các laptop khác (id=4, id=5), không gồm id=3
+        List<Product> related = productDAO.findRelatedPublicProducts(8, 3, 4);
+        assertEquals(2, related.size());
+        for (Product p : related) {
+            assertNotEquals(3, p.getProductId());
+            assertTrue(p.isAvailable());
+        }
+    }
 }

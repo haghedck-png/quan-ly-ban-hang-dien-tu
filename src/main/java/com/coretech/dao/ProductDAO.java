@@ -25,6 +25,12 @@ public class ProductDAO {
           + "FROM Products p "
           + "LEFT JOIN Categories c ON p.category_id = c.category_id ";
 
+    private static final String SELECT_PUBLIC_COLUMNS =
+            "SELECT p.product_id, p.category_id, p.product_name, p.specs, p.price, "
+          + "       p.stock_quantity, p.is_available, c.category_name "
+          + "FROM Products p "
+          + "LEFT JOIN Categories c ON p.category_id = c.category_id ";
+
     // Lấy danh sách sản phẩm theo bộ lọc và phân trang (điền sẵn categoryName và số lượng tham chiếu FK)
     @SuppressWarnings("unchecked")
     public List<Product> findFiltered(String keyword, Integer categoryId, String status, int page, int pageSize) {
@@ -235,6 +241,164 @@ public class ProductDAO {
         } finally {
             em.close();
         }
+    }
+
+    // ==================== TRUY VẤN CÔNG KHAI PHÍA KHÁCH HÀNG (chỉ is_available = 1) ====================
+
+    // Lấy tối đa limit sản phẩm nổi bật/mới đang bán (ưu tiên còn hàng trước, mới nhất trước)
+    @SuppressWarnings("unchecked")
+    public List<Product> findFeaturedPublicProducts(int limit) {
+        int safeLimit = limit > 0 ? limit : 8;
+        String sql = SELECT_PUBLIC_COLUMNS
+                + "WHERE p.is_available = 1 "
+                + "ORDER BY CASE WHEN p.stock_quantity > 0 THEN 0 ELSE 1 END, p.product_id DESC "
+                + "OFFSET 0 ROWS FETCH NEXT :limit ROWS ONLY";
+
+        EntityManager em = JPAUtil.getEntityManager();
+        try {
+            List<Object[]> rows = em.createNativeQuery(sql)
+                    .setParameter("limit", safeLimit)
+                    .getResultList();
+            return mapPublicRows(rows);
+        } finally {
+            em.close();
+        }
+    }
+
+    // Tìm sản phẩm công khai theo ID (chỉ trả về khi is_available = 1; trả null nếu ngừng bán hoặc không tồn tại)
+    @SuppressWarnings("unchecked")
+    public Product findPublicById(int productId) {
+        String sql = SELECT_PUBLIC_COLUMNS + "WHERE p.product_id = :id AND p.is_available = 1";
+
+        EntityManager em = JPAUtil.getEntityManager();
+        try {
+            List<Object[]> rows = em.createNativeQuery(sql)
+                    .setParameter("id", productId)
+                    .getResultList();
+            if (!rows.isEmpty()) {
+                return mapPublicRow(rows.get(0));
+            }
+            return null;
+        } finally {
+            em.close();
+        }
+    }
+
+    // Lấy danh sách sản phẩm công khai (is_available = 1), hỗ trợ tìm tên/specs, gộp danh mục con, sắp xếp whitelist & phân trang
+    @SuppressWarnings("unchecked")
+    public List<Product> findPublicProducts(String keyword, Integer categoryId, String sortBy, int page, int pageSize) {
+        int safePage = Math.max(1, page);
+        int safePageSize = pageSize > 0 ? pageSize : 8;
+        long offset = (long) (safePage - 1) * safePageSize;
+        if (offset < 0 || offset > Integer.MAX_VALUE) {
+            return Collections.emptyList();
+        }
+
+        String sql = SELECT_PUBLIC_COLUMNS
+                + buildPublicWhereClause(keyword, categoryId)
+                + " " + resolvePublicOrderBy(sortBy)
+                + " OFFSET :offset ROWS FETCH NEXT :pageSize ROWS ONLY";
+
+        EntityManager em = JPAUtil.getEntityManager();
+        try {
+            Query query = em.createNativeQuery(sql);
+            applyFilterParameters(query, keyword, categoryId);
+            query.setParameter("offset", (int) offset);
+            query.setParameter("pageSize", safePageSize);
+            List<Object[]> rows = query.getResultList();
+            return mapPublicRows(rows);
+        } finally {
+            em.close();
+        }
+    }
+
+    // Đếm tổng số sản phẩm công khai (is_available = 1) khớp bộ lọc phục vụ phân trang
+    public long countPublicProducts(String keyword, Integer categoryId) {
+        String sql = "SELECT COUNT(*) FROM Products p "
+                + "LEFT JOIN Categories c ON p.category_id = c.category_id "
+                + buildPublicWhereClause(keyword, categoryId);
+
+        EntityManager em = JPAUtil.getEntityManager();
+        try {
+            Query query = em.createNativeQuery(sql);
+            applyFilterParameters(query, keyword, categoryId);
+            Object result = query.getSingleResult();
+            return (result instanceof Number) ? ((Number) result).longValue() : 0L;
+        } finally {
+            em.close();
+        }
+    }
+
+    // Lấy sản phẩm liên quan đang bán cùng danh mục (hoặc cùng nhóm danh mục cha), loại trừ sản phẩm hiện tại
+    @SuppressWarnings("unchecked")
+    public List<Product> findRelatedPublicProducts(int categoryId, int excludeProductId, int limit) {
+        int safeLimit = limit > 0 ? limit : 4;
+        String sql = SELECT_PUBLIC_COLUMNS
+                + "WHERE p.is_available = 1 "
+                + "  AND p.product_id <> :excludeId "
+                + "  AND (p.category_id = :categoryId "
+                + "       OR c.parent_id = :categoryId "
+                + "       OR (c.parent_id IS NOT NULL "
+                + "           AND c.parent_id = (SELECT c2.parent_id FROM Categories c2 WHERE c2.category_id = :categoryId))) "
+                + "ORDER BY CASE WHEN p.category_id = :categoryId THEN 0 ELSE 1 END, p.product_id DESC "
+                + "OFFSET 0 ROWS FETCH NEXT :limit ROWS ONLY";
+
+        EntityManager em = JPAUtil.getEntityManager();
+        try {
+            List<Object[]> rows = em.createNativeQuery(sql)
+                    .setParameter("excludeId", excludeProductId)
+                    .setParameter("categoryId", categoryId)
+                    .setParameter("limit", safeLimit)
+                    .getResultList();
+            return mapPublicRows(rows);
+        } finally {
+            em.close();
+        }
+    }
+
+    // Ghép điều kiện WHERE công khai: ép cứng is_available = 1, lọc tên/specs và gộp danh mục cha-con
+    private String buildPublicWhereClause(String keyword, Integer categoryId) {
+        StringBuilder where = new StringBuilder("WHERE p.is_available = 1");
+        if (keyword != null && !keyword.trim().isEmpty()) {
+            where.append(" AND (p.product_name LIKE :keyword ESCAPE '\\' OR ISNULL(p.specs, N'') LIKE :keyword ESCAPE '\\')");
+        }
+        if (categoryId != null && categoryId > 0) {
+            where.append(" AND (p.category_id = :categoryId OR c.parent_id = :categoryId)");
+        }
+        return where.toString();
+    }
+
+    // Whitelist sắp xếp công khai (tuyệt đối không nối trực tiếp tham số người dùng vào ORDER BY)
+    private String resolvePublicOrderBy(String sortBy) {
+        String normalized = sortBy == null ? "" : sortBy.trim().toLowerCase(Locale.ROOT);
+        if ("price_asc".equals(normalized)) {
+            return "ORDER BY p.price ASC, p.product_id DESC";
+        }
+        if ("price_desc".equals(normalized)) {
+            return "ORDER BY p.price DESC, p.product_id DESC";
+        }
+        return "ORDER BY p.product_id DESC";
+    }
+
+    private List<Product> mapPublicRows(List<Object[]> rows) {
+        List<Product> products = new ArrayList<>(rows.size());
+        for (Object[] row : rows) {
+            products.add(mapPublicRow(row));
+        }
+        return products;
+    }
+
+    private Product mapPublicRow(Object[] row) {
+        Product p = new Product();
+        p.setProductId(((Number) row[0]).intValue());
+        p.setCategoryId(((Number) row[1]).intValue());
+        p.setProductName((String) row[2]);
+        p.setSpecs((String) row[3]);
+        p.setPrice(toBigDecimal(row[4]));
+        p.setStockQuantity(((Number) row[5]).intValue());
+        p.setAvailable(toBoolean(row[6]));
+        p.setCategoryName((String) row[7]);
+        return p;
     }
 
     private int countForeignKeyRefs(String nativeSql, int productId) {
