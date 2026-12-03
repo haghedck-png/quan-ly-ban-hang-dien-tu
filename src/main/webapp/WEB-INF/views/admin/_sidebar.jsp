@@ -1,0 +1,143 @@
+<%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<c:set var="currentMenu" value="${not empty param.activeMenu ? param.activeMenu : requestScope.activeMenu}" />
+<a href="#main-content" class="skip-link">Chuyển đến nội dung chính</a>
+<aside class="admin-sidebar" aria-label="Điều hướng quản trị CoreTech">
+    <div class="sidebar-top">
+        <a href="${pageContext.request.contextPath}/admin/dashboard" class="sidebar-brand">
+            <span class="brand-mark" aria-hidden="true">CT</span>
+            <span class="brand-text">
+                <span class="brand-name">CORETECH</span>
+                <span class="brand-sub">Bảng quản trị</span>
+            </span>
+        </a>
+        <button type="button"
+                id="sidebarToggle"
+                class="sidebar-toggle"
+                aria-expanded="false"
+                aria-controls="adminSidebarContent"
+                aria-label="Mở hoặc đóng menu quản trị">
+            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                <line x1="4" y1="6" x2="20" y2="6"></line>
+                <line x1="4" y1="12" x2="20" y2="12"></line>
+                <line x1="4" y1="18" x2="20" y2="18"></line>
+            </svg>
+        </button>
+    </div>
+
+    <div id="adminSidebarContent" class="sidebar-collapsible">
+        <div class="sidebar-user">
+            <div class="sidebar-user-name">
+                <c:out value="${sessionScope.currentUser.fullname}" />
+            </div>
+            <div class="sidebar-user-meta">
+                <span class="sidebar-user-role">
+                    <c:out value="${sessionScope.currentUser.roleName}" />
+                </span>
+            </div>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Menu chức năng chính">
+            <div class="nav-section-label">Quản trị hệ thống</div>
+
+            <a href="${pageContext.request.contextPath}/admin/dashboard"
+               class="nav-item ${currentMenu == 'dashboard' ? 'active' : ''}"
+               <c:if test="${currentMenu == 'dashboard'}">aria-current="page"</c:if>>
+                <span class="nav-item-label">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                        <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                        <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                        <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                    </svg>
+                    <span>Tổng quan</span>
+                </span>
+            </a>
+
+            <a href="${pageContext.request.contextPath}/admin/categories"
+               class="nav-item ${currentMenu == 'categories' ? 'active' : ''}"
+               <c:if test="${currentMenu == 'categories'}">aria-current="page"</c:if>>
+                <span class="nav-item-label">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"></path>
+                    </svg>
+                    <span>Quản lý danh mục</span>
+                </span>
+            </a>
+
+            <span class="nav-item nav-item-disabled" aria-disabled="true" title="Tính năng sắp ra mắt">
+                <span class="nav-item-label">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"></path>
+                        <polyline points="12 12 20 7.5"></polyline>
+                        <polyline points="12 12 12 21"></polyline>
+                        <polyline points="12 12 4 7.5"></polyline>
+                    </svg>
+                    <span>Quản lý sản phẩm</span>
+                </span>
+                <span class="badge-soon">Sắp ra mắt</span>
+            </span>
+
+            <span class="nav-item nav-item-disabled" aria-disabled="true" title="Tính năng sắp ra mắt">
+                <span class="nav-item-label">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="9" cy="7" r="4"></circle>
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
+                    <span>Quản lý người dùng</span>
+                </span>
+                <span class="badge-soon">Sắp ra mắt</span>
+            </span>
+
+            <div class="sidebar-divider" role="separator"></div>
+            <div class="nav-section-label">Điều hướng nhanh</div>
+
+            <a href="${pageContext.request.contextPath}/staff/dashboard" class="nav-item">
+                <span class="nav-item-label">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="2" y="7" width="20" height="14" rx="2"></rect>
+                        <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"></path>
+                    </svg>
+                    <span>Khu vực nhân viên</span>
+                </span>
+            </a>
+
+            <a href="${pageContext.request.contextPath}/home" class="nav-item">
+                <span class="nav-item-label">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M3 10.5L12 3l9 7.5"></path>
+                        <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path>
+                    </svg>
+                    <span>Về trang chủ</span>
+                </span>
+            </a>
+        </nav>
+
+        <div class="sidebar-footer">
+            <form class="logout-form" method="post" action="${pageContext.request.contextPath}/logout">
+                <button type="submit" class="btn-logout">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                    <span>Đăng xuất</span>
+                </button>
+            </form>
+        </div>
+    </div>
+</aside>
+<script>
+    (function () {
+        var toggleBtn = document.getElementById('sidebarToggle');
+        var sidebarContent = document.getElementById('adminSidebarContent');
+        if (toggleBtn && sidebarContent) {
+            toggleBtn.addEventListener('click', function () {
+                var isOpen = sidebarContent.classList.toggle('is-open');
+                toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            });
+        }
+    })();
+</script>

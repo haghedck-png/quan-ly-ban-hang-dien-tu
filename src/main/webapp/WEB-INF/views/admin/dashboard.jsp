@@ -6,104 +6,83 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CoreTech - Bảng điều khiển Quản trị</title>
-    <style>
-        body {
-            margin: 0;
-            min-height: 100vh;
-            background-color: #0F172A;
-            color: #F8FAFC;
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-            padding: 32px;
-        }
-        .container {
-            max-width: 900px;
-            margin: 0 auto;
-            background-color: #1E293B;
-            border: 1px solid #334155;
-            border-radius: 12px;
-            padding: 32px;
-        }
-        h1 {
-            margin: 0 0 12px;
-            color: #10B981;
-        }
-        .role-tag {
-            display: inline-block;
-            padding: 6px 12px;
-            border-radius: 999px;
-            background-color: rgba(16, 185, 129, 0.15);
-            color: #10B981;
-            font-weight: 600;
-            font-size: 14px;
-            margin-bottom: 16px;
-        }
-        p {
-            color: #94A3B8;
-        }
-        .nav {
-            display: flex;
-            gap: 12px;
-            align-items: center;
-            flex-wrap: wrap;
-            margin-top: 20px;
-        }
-        .nav a {
-            padding: 10px 16px;
-            border-radius: 8px;
-            text-decoration: none;
-            font-weight: 600;
-            font-size: 15px;
-            border: 1px solid #10B981;
-            color: #10B981;
-        }
-        .inline-form {
-            display: inline;
-            margin: 0;
-        }
-        .btn-logout {
-            padding: 10px 16px;
-            border-radius: 8px;
-            font-family: inherit;
-            font-weight: 600;
-            font-size: 15px;
-            background-color: transparent;
-            border: 1px solid #EF4444;
-            color: #F87171;
-            cursor: pointer;
-        }
-        .btn-logout:hover {
-            background-color: rgba(239, 68, 68, 0.15);
-        }
-    </style>
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css">
 </head>
 <body>
-    <div class="container">
-        <h1>Bảng điều khiển Quản trị (Admin Dashboard)</h1>
-        <div class="role-tag">
-            Vai trò:
-            <c:if test="${not empty sessionScope.currentUser}">
-                <c:out value="${sessionScope.currentUser.roleName}" />
-                (<c:out value="${sessionScope.currentUser.fullname}" />)
-            </c:if>
-        </div>
-        <p>Trang đích khu vực quản trị viên hệ thống CoreTech.</p>
-        <div class="nav">
-            <a href="${pageContext.request.contextPath}/home">Về trang chủ</a>
-            <c:if test="${sessionScope.currentUser.roleName == 'ADMIN'}">
-                <a href="${pageContext.request.contextPath}/admin/dashboard">Khu vực Admin</a>
-            </c:if>
-            <c:if test="${sessionScope.currentUser.roleName == 'ADMIN'
-                          or sessionScope.currentUser.roleName == 'SALES'
-                          or sessionScope.currentUser.roleName == 'WAREHOUSE'
-                          or sessionScope.currentUser.roleName == 'TECHNICAL'}">
-                <a href="${pageContext.request.contextPath}/staff/dashboard">Khu vực Nhân viên</a>
-            </c:if>
-            <c:if test="${sessionScope.currentUser.roleName == 'ADMIN'}">
-                <form class="inline-form" method="post" action="${pageContext.request.contextPath}/logout">
-                    <button type="submit" class="btn-logout">Đăng xuất</button>
-                </form>
-            </c:if>
-        </div>
-    </div>
+<div class="admin-layout">
+    <jsp:include page="_sidebar.jsp">
+        <jsp:param name="activeMenu" value="dashboard" />
+    </jsp:include>
+
+    <main id="main-content" class="admin-main" tabindex="-1">
+        <header class="page-header">
+            <div>
+                <h1 class="page-title">Bảng điều khiển Quản trị</h1>
+                <p class="page-subtitle">
+                    Xin chào <strong><c:out value="${sessionScope.currentUser.fullname}" /></strong>
+                    (<c:out value="${sessionScope.currentUser.roleName}" />). Chọn phân hệ quản trị hệ thống CoreTech bên dưới.
+                </p>
+            </div>
+        </header>
+
+        <section class="dashboard-grid" aria-label="Danh sách phân hệ quản trị">
+            <article class="module-card">
+                <div>
+                    <div class="module-card-head">
+                        <span class="module-icon" aria-hidden="true">
+                            <svg class="ui-icon" viewBox="0 0 24 24">
+                                <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"></path>
+                            </svg>
+                        </span>
+                        <span class="mode-badge">Sẵn sàng</span>
+                    </div>
+                    <h2>Quản lý danh mục</h2>
+                    <p>Thêm, sửa, xóa và sắp xếp danh mục sản phẩm 2 cấp (danh mục gốc và danh mục con).</p>
+                </div>
+                <div>
+                    <a href="${pageContext.request.contextPath}/admin/categories" class="btn btn-primary">
+                        Mở quản lý danh mục
+                    </a>
+                </div>
+            </article>
+
+            <article class="module-card is-disabled" aria-disabled="true">
+                <div>
+                    <div class="module-card-head">
+                        <span class="module-icon" aria-hidden="true">
+                            <svg class="ui-icon" viewBox="0 0 24 24">
+                                <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"></path>
+                                <polyline points="12 12 20 7.5"></polyline>
+                                <polyline points="12 12 12 21"></polyline>
+                                <polyline points="12 12 4 7.5"></polyline>
+                            </svg>
+                        </span>
+                        <span class="badge-soon">Sắp ra mắt</span>
+                    </div>
+                    <h2>Quản lý sản phẩm</h2>
+                    <p>Quản lý danh mục thiết bị điện tử, giá bán, tồn kho và hình ảnh sản phẩm.</p>
+                </div>
+            </article>
+
+            <article class="module-card is-disabled" aria-disabled="true">
+                <div>
+                    <div class="module-card-head">
+                        <span class="module-icon" aria-hidden="true">
+                            <svg class="ui-icon" viewBox="0 0 24 24">
+                                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                                <circle cx="9" cy="7" r="4"></circle>
+                                <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                            </svg>
+                        </span>
+                        <span class="badge-soon">Sắp ra mắt</span>
+                    </div>
+                    <h2>Quản lý người dùng</h2>
+                    <p>Quản lý tài khoản nhân viên, khách hàng, phân quyền và trạng thái hoạt động.</p>
+                </div>
+            </article>
+        </section>
+    </main>
+</div>
 </body>
 </html>
