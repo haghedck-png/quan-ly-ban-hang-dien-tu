@@ -1,0 +1,165 @@
+package com.coretech.dao;
+
+import com.coretech.entity.Product;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+// Kiểm thử tích hợp ProductDAO bằng JPA trực tiếp trên CSDL QLBHDTnew (tự xóa sạch dữ liệu tạm sau test)
+class ProductDAOTest {
+
+    private final ProductDAO productDAO = new ProductDAO();
+
+    @Test
+    void findFilteredVaPhanTrang_traVe12SanPhamTrang1Co10Trang2Co2VaDuCategoryName() {
+        assertEquals(12L, productDAO.countFiltered(null, null, null),
+                "CSDL mẫu phải có đúng 12 sản phẩm");
+
+        List<Product> page1 = productDAO.findFiltered(null, null, "all", 1, 10);
+        List<Product> page2 = productDAO.findFiltered(null, null, "all", 2, 10);
+
+        assertEquals(10, page1.size(), "Trang 1 (pageSize=10) phải trả về 10 sản phẩm");
+        assertEquals(2, page2.size(), "Trang 2 (pageSize=10) phải trả về 2 sản phẩm");
+
+        // Đảm bảo đọc được categoryName an toàn sau khi đóng EntityManager (không LazyInitializationException)
+        for (Product p : page1) {
+            assertNotNull(p.getCategoryName(), "categoryName không được null cho sản phẩm #" + p.getProductId());
+            assertFalse(p.getCategoryName().isBlank());
+        }
+        for (Product p : page2) {
+            assertNotNull(p.getCategoryName(), "categoryName không được null cho sản phẩm #" + p.getProductId());
+            assertFalse(p.getCategoryName().isBlank());
+        }
+    }
+
+    @Test
+    void locTheoTuKhoaDanhMucVaTrangThai_traVeDungKetQua() {
+        // Lọc theo từ khóa không phân biệt hoa thường
+        assertEquals(1L, productDAO.countFiltered("iphone", null, null));
+        List<Product> byKeyword = productDAO.findFiltered("iphone", null, null, 1, 10);
+        assertEquals(1, byKeyword.size());
+        assertEquals("iPhone 15 128GB", byKeyword.get(0).getProductName());
+
+        // Lọc theo danh mục Điện thoại (id=1) -> đúng 2 sản phẩm
+        assertEquals(2L, productDAO.countFiltered(null, 1, null));
+        List<Product> phones = productDAO.findFiltered(null, 1, null, 1, 10);
+        assertEquals(2, phones.size());
+        for (Product p : phones) {
+            assertEquals(1, p.getCategoryId());
+            assertEquals("Điện thoại", p.getCategoryName());
+        }
+
+        // Lọc theo trạng thái: available (11), unavailable (1), out_of_stock (2: id=5 và id=12)
+        assertEquals(11L, productDAO.countFiltered(null, null, "available"));
+        assertEquals(1L, productDAO.countFiltered(null, null, "unavailable"));
+        assertEquals(2L, productDAO.countFiltered(null, null, "out_of_stock"));
+
+        List<Product> unavailable = productDAO.findFiltered(null, null, "unavailable", 1, 10);
+        assertEquals(1, unavailable.size());
+        assertEquals(12, unavailable.get(0).getProductId());
+        assertFalse(unavailable.get(0).isAvailable());
+    }
+
+    @Test
+    void existsByNameVaDemRangBuoc3BangFK_traVeDungSoLieuMau() {
+        // Trùng tên không phân biệt hoa thường và loại trừ chính productId khi sửa
+        assertTrue(productDAO.existsByName("iphone 15 128gb", null));
+        assertTrue(productDAO.existsByName("  ĐỒNG HỒ THÔNG MINH XIAOMI BAND 8  ", null));
+        assertFalse(productDAO.existsByName("iPhone 15 128GB", 1));
+        assertFalse(productDAO.existsByName("Sản phẩm chưa tồn tại", null));
+        assertFalse(productDAO.existsByName("   ", null));
+        assertFalse(productDAO.existsByName(null, null));
+
+        // Sản phẩm mẫu id=1 (iPhone 15 128GB) có tham chiếu ở cả 3 bảng: OrderDetails=1, Reviews=1, StockReceiptDetails=1
+        assertEquals(1, productDAO.countOrderDetails(1));
+        assertEquals(1, productDAO.countReviews(1));
+        assertEquals(1, productDAO.countStockReceiptDetails(1));
+
+        Product iphone = productDAO.findById(1);
+        assertNotNull(iphone);
+        assertEquals("Điện thoại", iphone.getCategoryName());
+        assertEquals(1, iphone.getOrderDetailCount());
+        assertEquals(1, iphone.getReviewCount());
+        assertEquals(1, iphone.getStockReceiptDetailCount());
+
+        // Sản phẩm mẫu id=11 (Camera Imou Ranger 2MP) chưa có tham chiếu FK nào
+        assertEquals(0, productDAO.countOrderDetails(11));
+        assertEquals(0, productDAO.countReviews(11));
+        assertEquals(0, productDAO.countStockReceiptDetails(11));
+
+        // Sản phẩm không tồn tại
+        assertNull(productDAO.findById(99999));
+    }
+
+    @Test
+    void crudVongDoiSanPhamTam_insertUpdateToggleDeleteVaGiuNguyen12Dong() {
+        int newId = -1;
+        String suffix = String.valueOf(System.currentTimeMillis());
+        String initialName = "Sản phẩm tạm " + suffix;
+        String updatedName = "Sản phẩm cập nhật " + suffix;
+
+        try {
+            // 1. Insert sản phẩm tạm vào danh mục Điện thoại (id=1)
+            Product draft = new Product();
+            draft.setCategoryId(1);
+            draft.setProductName("  " + initialName + "  ");
+            draft.setSpecs("  Chip test | RAM 8GB  ");
+            draft.setPrice(new BigDecimal("12500000"));
+            draft.setStockQuantity(10);
+            draft.setAvailable(true);
+
+            newId = productDAO.insert(draft);
+            assertTrue(newId > 0, "insert phải trả về product_id tự tăng > 0");
+
+            Product created = productDAO.findById(newId);
+            assertNotNull(created);
+            assertEquals(initialName, created.getProductName());
+            assertEquals("Chip test | RAM 8GB", created.getSpecs());
+            assertEquals(0, new BigDecimal("12500000").compareTo(created.getPrice()));
+            assertEquals(10, created.getStockQuantity());
+            assertTrue(created.isAvailable());
+            assertEquals(1, created.getCategoryId());
+            assertEquals("Điện thoại", created.getCategoryName());
+
+            // 2. Update đổi tên, giá, tồn kho và chuyển sang danh mục Laptop gaming (id=9)
+            created.setCategoryId(9);
+            created.setProductName(updatedName);
+            created.setSpecs("Core i7 | RTX 4060");
+            created.setPrice(new BigDecimal("29990000"));
+            created.setStockQuantity(5);
+            created.setAvailable(true);
+            assertTrue(productDAO.update(created), "update phải trả về true");
+
+            Product updated = productDAO.findById(newId);
+            assertNotNull(updated);
+            assertEquals(updatedName, updated.getProductName());
+            assertEquals("Core i7 | RTX 4060", updated.getSpecs());
+            assertEquals(0, new BigDecimal("29990000").compareTo(updated.getPrice()));
+            assertEquals(5, updated.getStockQuantity());
+            assertEquals(9, updated.getCategoryId());
+            assertEquals("Laptop gaming", updated.getCategoryName());
+
+            // 3. Toggle trạng thái is_available sang false (ngừng bán)
+            assertTrue(productDAO.updateAvailability(newId, false), "updateAvailability phải trả về true");
+            Product toggled = productDAO.findById(newId);
+            assertNotNull(toggled);
+            assertFalse(toggled.isAvailable());
+
+            // 4. Delete sản phẩm tạm
+            assertTrue(productDAO.delete(newId), "delete phải trả về true");
+            assertNull(productDAO.findById(newId), "Sau khi xóa findById phải trả về null");
+            newId = -1;
+        } finally {
+            // Đảm bảo dọn sạch kể cả khi assert thất bại giữa chừng
+            if (newId > 0) {
+                productDAO.delete(newId);
+            }
+        }
+
+        // 5. Xác nhận bảng Products giữ nguyên đúng 12 dòng dữ liệu mẫu
+        assertEquals(12L, productDAO.countFiltered(null, null, null));
+    }
+}

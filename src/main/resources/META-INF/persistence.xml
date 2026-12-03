@@ -11,6 +11,7 @@
         <class>com.coretech.entity.Role</class>
         <class>com.coretech.entity.User</class>
         <class>com.coretech.entity.Category</class>
+        <class>com.coretech.entity.Product</class>
 
         <properties>
             <!-- Giữ nguyên cấu trúc bảng QLBHDTnew, không tự động sửa DDL -->
