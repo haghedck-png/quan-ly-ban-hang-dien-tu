@@ -65,7 +65,9 @@
                 </span>
             </a>
 
-            <span class="nav-item nav-item-disabled" aria-disabled="true" title="Tính năng sắp ra mắt">
+            <a href="${pageContext.request.contextPath}/admin/products"
+               class="nav-item ${currentMenu == 'products' ? 'active' : ''}"
+               <c:if test="${currentMenu == 'products'}">aria-current="page"</c:if>>
                 <span class="nav-item-label">
                     <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"></path>
@@ -75,8 +77,7 @@
                     </svg>
                     <span>Quản lý sản phẩm</span>
                 </span>
-                <span class="badge-soon">Sắp ra mắt</span>
-            </span>
+            </a>
 
             <span class="nav-item nav-item-disabled" aria-disabled="true" title="Tính năng sắp ra mắt">
                 <span class="nav-item-label">

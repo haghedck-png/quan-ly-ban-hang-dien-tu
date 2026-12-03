@@ -9,6 +9,7 @@ import jakarta.persistence.TypedQuery;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -29,7 +30,10 @@ public class ProductDAO {
     public List<Product> findFiltered(String keyword, Integer categoryId, String status, int page, int pageSize) {
         int safePage = Math.max(1, page);
         int safePageSize = pageSize > 0 ? pageSize : 10;
-        int offset = (safePage - 1) * safePageSize;
+        long offset = (long) (safePage - 1) * safePageSize;
+        if (offset < 0 || offset > Integer.MAX_VALUE) {
+            return Collections.emptyList();
+        }
 
         String sql = SELECT_PRODUCT_COLUMNS
                 + buildFilterWhereClause(keyword, categoryId, status)
@@ -40,7 +44,7 @@ public class ProductDAO {
         try {
             Query query = em.createNativeQuery(sql);
             applyFilterParameters(query, keyword, categoryId);
-            query.setParameter("offset", offset);
+            query.setParameter("offset", (int) offset);
             query.setParameter("pageSize", safePageSize);
 
             List<Object[]> rows = query.getResultList();
@@ -249,7 +253,7 @@ public class ProductDAO {
     private String buildFilterWhereClause(String keyword, Integer categoryId, String status) {
         StringBuilder where = new StringBuilder("WHERE 1 = 1");
         if (keyword != null && !keyword.trim().isEmpty()) {
-            where.append(" AND p.product_name LIKE :keyword ESCAPE '\\'");
+            where.append(" AND (p.product_name LIKE :keyword ESCAPE '\\' OR ISNULL(p.specs, N'') LIKE :keyword ESCAPE '\\')");
         }
         if (categoryId != null && categoryId > 0) {
             where.append(" AND p.category_id = :categoryId");

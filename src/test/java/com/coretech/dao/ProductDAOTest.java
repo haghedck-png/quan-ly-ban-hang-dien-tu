@@ -37,11 +37,22 @@ class ProductDAOTest {
 
     @Test
     void locTheoTuKhoaDanhMucVaTrangThai_traVeDungKetQua() {
-        // Lọc theo từ khóa không phân biệt hoa thường
+        // Lọc theo từ khóa không phân biệt hoa thường trên tên sản phẩm và cột specs
         assertEquals(1L, productDAO.countFiltered("iphone", null, null));
         List<Product> byKeyword = productDAO.findFiltered("iphone", null, null, 1, 10);
         assertEquals(1, byKeyword.size());
         assertEquals("iPhone 15 128GB", byKeyword.get(0).getProductName());
+
+        assertEquals(2L, productDAO.countFiltered("RTX", null, null),
+                "Tìm từ khóa 'RTX' trên cột specs phải trả về đúng 2 laptop gaming mẫu");
+        List<Product> bySpecs = productDAO.findFiltered("RTX", null, null, 1, 10);
+        assertEquals(2, bySpecs.size());
+
+        // Kiểm tra chống tràn số offset khi page = Integer.MAX_VALUE -> không ném lỗi SQL Server, trả rỗng
+        List<Product> overflowPage = assertDoesNotThrow(
+                () -> productDAO.findFiltered(null, null, null, Integer.MAX_VALUE, 10));
+        assertNotNull(overflowPage);
+        assertTrue(overflowPage.isEmpty(), "page = Integer.MAX_VALUE phải trả về danh sách rỗng an toàn");
 
         // Lọc theo danh mục Điện thoại (id=1) -> đúng 2 sản phẩm
         assertEquals(2L, productDAO.countFiltered(null, 1, null));

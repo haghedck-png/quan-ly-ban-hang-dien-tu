@@ -46,7 +46,7 @@
                 </div>
             </article>
 
-            <article class="module-card is-disabled" aria-disabled="true">
+            <article class="module-card">
                 <div>
                     <div class="module-card-head">
                         <span class="module-icon" aria-hidden="true">
@@ -57,10 +57,15 @@
                                 <polyline points="12 12 4 7.5"></polyline>
                             </svg>
                         </span>
-                        <span class="badge-soon">Sắp ra mắt</span>
+                        <span class="mode-badge">Sẵn sàng</span>
                     </div>
                     <h2>Quản lý sản phẩm</h2>
-                    <p>Quản lý danh mục thiết bị điện tử, giá bán, tồn kho và hình ảnh sản phẩm.</p>
+                    <p>Thêm, sửa, lọc, phân trang, bật/tắt trạng thái bán và quản lý tồn kho sản phẩm điện tử.</p>
+                </div>
+                <div>
+                    <a href="${pageContext.request.contextPath}/admin/products" class="btn btn-primary">
+                        Mở quản lý sản phẩm
+                    </a>
                 </div>
             </article>
 
