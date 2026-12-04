@@ -75,6 +75,37 @@
                     <span aria-current="page"><c:out value="${product.productName}" /></span>
                 </nav>
 
+                <!-- Thông báo sau khi thao tác thêm giỏ hàng -->
+                <c:if test="${param.cart == 'added'}">
+                    <div class="alert alert-success" role="status">
+                        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                        </svg>
+                        <span>
+                            <c:choose>
+                                <c:when test="${not empty sessionScope.cartFlashNotice}">
+                                    <c:out value="${sessionScope.cartFlashNotice}" />
+                                </c:when>
+                                <c:otherwise>Đã thêm sản phẩm vào giỏ hàng thành công.</c:otherwise>
+                            </c:choose>
+                            <a href="${pageContext.request.contextPath}/cart" class="alert-inline-link">Xem giỏ hàng</a>
+                        </span>
+                    </div>
+                    <c:remove var="cartFlashNotice" scope="session" />
+                </c:if>
+                <c:if test="${param.cart == 'error' and not empty sessionScope.cartFlashError}">
+                    <div class="alert alert-error" role="alert">
+                        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="8" x2="12" y2="12"></line>
+                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                        </svg>
+                        <span><c:out value="${sessionScope.cartFlashError}" /></span>
+                    </div>
+                    <c:remove var="cartFlashError" scope="session" />
+                </c:if>
+
                 <!-- Khối chi tiết sản phẩm -->
                 <section class="detail-card" aria-labelledby="productDetailTitle">
                     <div class="detail-visual">
@@ -157,28 +188,50 @@
                         </div>
 
                         <div class="detail-actions">
-                            <div class="detail-action-row">
-                                <c:choose>
-                                    <c:when test="${product.stockQuantity > 0}">
-                                        <button type="button" class="btn btn-lg btn-disabled" disabled aria-disabled="true">
-                                            Thêm vào giỏ hàng (Sắp ra mắt)
-                                        </button>
-                                    </c:when>
-                                    <c:otherwise>
+                            <c:choose>
+                                <c:when test="${product.stockQuantity > 0}">
+                                    <c:set var="maxBuyQty" value="${product.stockQuantity > 99 ? 99 : product.stockQuantity}" />
+                                    <form method="post" action="${pageContext.request.contextPath}/cart" class="add-to-cart-form">
+                                        <input type="hidden" name="action" value="add">
+                                        <input type="hidden" name="productId" value="<c:out value='${product.productId}' />">
+                                        <input type="hidden" name="redirect" value="detail">
+                                        <div class="detail-action-row">
+                                            <div class="qty-control">
+                                                <label for="detailQuantity" class="qty-label">Số lượng</label>
+                                                <input type="number"
+                                                       id="detailQuantity"
+                                                       name="quantity"
+                                                       class="form-control qty-input"
+                                                       value="1"
+                                                       min="1"
+                                                       max="<c:out value='${maxBuyQty}' />"
+                                                       required>
+                                            </div>
+                                            <button type="submit" class="btn btn-lg btn-primary">
+                                                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                                    <circle cx="9" cy="21" r="1"></circle>
+                                                    <circle cx="20" cy="21" r="1"></circle>
+                                                    <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                                                </svg>
+                                                <span>Thêm vào giỏ hàng</span>
+                                            </button>
+                                            <a href="${pageContext.request.contextPath}/cart" class="btn btn-lg btn-secondary">
+                                                Xem giỏ hàng
+                                            </a>
+                                        </div>
+                                    </form>
+                                </c:when>
+                                <c:otherwise>
+                                    <div class="detail-action-row">
                                         <button type="button" class="btn btn-lg btn-out-disabled" disabled aria-disabled="true">
                                             Hết hàng
                                         </button>
-                                    </c:otherwise>
-                                </c:choose>
-                                <a href="${pageContext.request.contextPath}/products" class="btn btn-lg btn-secondary">
-                                    Tiếp tục xem sản phẩm
-                                </a>
-                            </div>
-                            <c:if test="${product.stockQuantity > 0}">
-                                <p class="detail-action-note">
-                                    Chức năng giỏ hàng và đặt hàng trực tuyến đang được hoàn thiện ở bước tiếp theo.
-                                </p>
-                            </c:if>
+                                        <a href="${pageContext.request.contextPath}/products" class="btn btn-lg btn-secondary">
+                                            Tiếp tục xem sản phẩm
+                                        </a>
+                                    </div>
+                                </c:otherwise>
+                            </c:choose>
                         </div>
                     </div>
                 </section>

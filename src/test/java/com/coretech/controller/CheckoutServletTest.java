@@ -1,0 +1,272 @@
+package com.coretech.controller;
+
+import com.coretech.dao.OrderDAO;
+import com.coretech.dao.ProductDAO;
+import com.coretech.entity.Order;
+import com.coretech.entity.Product;
+import com.coretech.entity.User;
+import jakarta.persistence.PersistenceException;
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Proxy;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+// Kiểm thử đơn vị cho CheckoutServlet (chặn chưa đăng nhập/giỏ rỗng, validate địa chỉ, đặt hàng PRG không tin giá client, chống IDOR & bắt lỗi)
+class CheckoutServletTest {
+
+    private User sampleCustomer(int id, String username, String fullname) {
+        return new User(id, 5, username, null, fullname, username + "@gmail.com", "0911000001", true, "CUSTOMER");
+    }
+
+    @Test
+    void doGet_chuaDangNhapHoacGioTrong_redirectDung() throws Exception {
+        StubProductDAO pDao = new StubProductDAO();
+        StubOrderDAO oDao = new StubOrderDAO();
+
+        // Chưa đăng nhập
+        ServletHarness hGuest = new ServletHarness(Map.of(), new HashMap<>());
+        new CheckoutServlet(pDao, oDao).doGet(hGuest.request, hGuest.response);
+        assertEquals("/QLBHDT/login?error=login_required", hGuest.redirectedTo.get());
+
+        // Đã đăng nhập nhưng giỏ rỗng
+        Map<String, Object> sessionEmpty = new HashMap<>();
+        sessionEmpty.put("currentUser", sampleCustomer(5, "khach01", "Nguyễn Văn An"));
+        ServletHarness hEmpty = new ServletHarness(Map.of(), sessionEmpty);
+        new CheckoutServlet(pDao, oDao).doGet(hEmpty.request, hEmpty.response);
+        assertEquals("/QLBHDT/cart?error=empty", hEmpty.redirectedTo.get());
+    }
+
+    @Test
+    void doPost_validateDiaChiLoi_giuFormVaGioHangKhongTaoDon() throws Exception {
+        StubProductDAO pDao = new StubProductDAO();
+        pDao.byId.put(9, new Product(9, 4, "Chuột Logitech G102", "8000 DPI", new BigDecimal("400000"), 50, true));
+        StubOrderDAO oDao = new StubOrderDAO();
+
+        Map<String, Object> sessionAttrs = new HashMap<>();
+        sessionAttrs.put("currentUser", sampleCustomer(5, "khach01", "Nguyễn Văn An"));
+        sessionAttrs.put(CartServlet.SESSION_CART_KEY, new LinkedHashMap<>(Map.of(9, 2)));
+        sessionAttrs.put(CartServlet.SESSION_CART_TOTAL_KEY, 2);
+
+        // Địa chỉ quá ngắn
+        ServletHarness hShort = new ServletHarness(Map.of("shippingAddress", "123"), sessionAttrs);
+        new CheckoutServlet(pDao, oDao).doPost(hShort.request, hShort.response);
+
+        assertEquals("/WEB-INF/views/client/checkout.jsp", hShort.forwardedTo.get());
+        assertNotNull(hShort.reqAttrs.get("error"));
+        assertEquals("123", hShort.reqAttrs.get("shippingAddress"));
+        assertFalse(oDao.placeOrderCalled, "Không được gọi placeOrder khi địa chỉ không hợp lệ");
+        assertEquals(2, sessionAttrs.get(CartServlet.SESSION_CART_TOTAL_KEY), "Giỏ hàng phải được giữ nguyên");
+    }
+
+    @Test
+    void doPost_datHangThanhCong_khongTinGiaClientXoaGioVaPRG() throws Exception {
+        StubProductDAO pDao = new StubProductDAO();
+        pDao.byId.put(9, new Product(9, 4, "Chuột Logitech G102", "8000 DPI", new BigDecimal("400000"), 50, true));
+        StubOrderDAO oDao = new StubOrderDAO();
+        oDao.nextOrderId = 101;
+
+        Map<String, Object> sessionAttrs = new HashMap<>();
+        sessionAttrs.put("currentUser", sampleCustomer(5, "khach01", "Nguyễn Văn An"));
+        sessionAttrs.put(CartServlet.SESSION_CART_KEY, new LinkedHashMap<>(Map.of(9, 2)));
+        sessionAttrs.put(CartServlet.SESSION_CART_TOTAL_KEY, 2);
+
+        // Cố tình chèn tham số giả (price=1, total=1, userId=999, status=COMPLETED)
+        Map<String, String> params = new HashMap<>();
+        params.put("shippingAddress", "  12 Nguyễn Huệ, Quận 1, TP.HCM  ");
+        params.put("price", "1");
+        params.put("total", "1");
+        params.put("userId", "999");
+        params.put("status", "COMPLETED");
+
+        ServletHarness h = new ServletHarness(params, sessionAttrs);
+        new CheckoutServlet(pDao, oDao).doPost(h.request, h.response);
+
+        assertTrue(oDao.placeOrderCalled);
+        assertEquals(5, oDao.capturedUserId, "Phải lấy userId từ session, bỏ qua userId giả từ request");
+        assertEquals("12 Nguyễn Huệ, Quận 1, TP.HCM", oDao.capturedAddress);
+        assertEquals(Map.of(9, 2), oDao.capturedCart);
+        assertEquals("/QLBHDT/checkout?success=1&orderId=101", h.redirectedTo.get());
+        assertNull(sessionAttrs.get(CartServlet.SESSION_CART_KEY), "Đặt hàng xong phải xóa sạch giỏ hàng");
+        assertEquals(0, sessionAttrs.get(CartServlet.SESSION_CART_TOTAL_KEY));
+    }
+
+    @Test
+    void doGet_xacNhanThanhCongVaChongIDOR() throws Exception {
+        StubProductDAO pDao = new StubProductDAO();
+        StubOrderDAO oDao = new StubOrderDAO();
+        Order order101 = new Order(101, 5, null, null, Order.CHANNEL_ONLINE, Order.STATUS_PENDING,
+                "12 Nguyễn Huệ, Quận 1, TP.HCM", LocalDateTime.of(2026, 12, 4, 15, 30));
+        order101.setTotalAmount(new BigDecimal("800000"));
+        oDao.ordersById.put(101, order101);
+
+        // Chính chủ khach01 (userId = 5) xem xác nhận -> hiển thị đầy đủ
+        Map<String, Object> ownerSession = new HashMap<>();
+        ownerSession.put("currentUser", sampleCustomer(5, "khach01", "Nguyễn Văn An"));
+        ServletHarness hOwner = new ServletHarness(Map.of("success", "1", "orderId", "101"), ownerSession);
+        new CheckoutServlet(pDao, oDao).doGet(hOwner.request, hOwner.response);
+        assertEquals("/WEB-INF/views/client/checkout.jsp", hOwner.forwardedTo.get());
+        assertSame(order101, hOwner.reqAttrs.get("orderConfirmed"));
+        assertEquals("04/12/2026 15:30", hOwner.reqAttrs.get("orderCreatedDateFormatted"));
+
+        // Người khác khach02 (userId = 6) thử mở /checkout?success=1&orderId=101 -> bị chặn (chống IDOR)
+        Map<String, Object> otherSession = new HashMap<>();
+        otherSession.put("currentUser", sampleCustomer(6, "khach02", "Trần Thị Bình"));
+        ServletHarness hOther = new ServletHarness(Map.of("success", "1", "orderId", "101"), otherSession);
+        new CheckoutServlet(pDao, oDao).doGet(hOther.request, hOther.response);
+        assertEquals("/QLBHDT/cart?error=order_not_found", hOther.redirectedTo.get());
+        assertNull(hOther.reqAttrs.get("orderConfirmed"));
+    }
+
+    @Test
+    void doPost_batOrderBusinessExceptionVaPersistenceException_khongVang500() throws Exception {
+        StubProductDAO pDao = new StubProductDAO();
+        pDao.byId.put(9, new Product(9, 4, "Chuột Logitech G102", "8000 DPI", new BigDecimal("400000"), 1, true));
+
+        // 1. OrderBusinessException (hết hàng / vượt tồn kho ngay lúc chốt đơn)
+        StubOrderDAO oDaoBiz = new StubOrderDAO();
+        oDaoBiz.throwOnPlace = new OrderDAO.OrderBusinessException("Sản phẩm \"Chuột Logitech G102\" không đủ tồn kho.");
+        Map<String, Object> s1 = new HashMap<>();
+        s1.put("currentUser", sampleCustomer(5, "khach01", "Nguyễn Văn An"));
+        s1.put(CartServlet.SESSION_CART_KEY, new LinkedHashMap<>(Map.of(9, 5)));
+
+        ServletHarness hBiz = new ServletHarness(Map.of("shippingAddress", "12 Nguyễn Huệ, TP.HCM"), s1);
+        new CheckoutServlet(pDao, oDaoBiz).doPost(hBiz.request, hBiz.response);
+        assertEquals("/WEB-INF/views/client/checkout.jsp", hBiz.forwardedTo.get());
+        assertEquals("Sản phẩm \"Chuột Logitech G102\" không đủ tồn kho.", hBiz.reqAttrs.get("error"));
+        assertEquals("12 Nguyễn Huệ, TP.HCM", hBiz.reqAttrs.get("shippingAddress"));
+
+        // 2. PersistenceException -> không văng HTTP 500
+        StubOrderDAO oDaoDb = new StubOrderDAO();
+        oDaoDb.throwOnPlace = new PersistenceException("Simulated DB timeout");
+        Map<String, Object> s2 = new HashMap<>();
+        s2.put("currentUser", sampleCustomer(5, "khach01", "Nguyễn Văn An"));
+        s2.put(CartServlet.SESSION_CART_KEY, new LinkedHashMap<>(Map.of(9, 1)));
+
+        ServletHarness hDb = new ServletHarness(Map.of("shippingAddress", "12 Nguyễn Huệ, TP.HCM"), s2);
+        assertDoesNotThrow(() -> new CheckoutServlet(pDao, oDaoDb).doPost(hDb.request, hDb.response));
+        assertEquals("/WEB-INF/views/client/checkout.jsp", hDb.forwardedTo.get());
+        assertTrue(hDb.reqAttrs.get("error").toString().contains("Hệ thống đang bận"));
+    }
+
+    private static class StubProductDAO extends ProductDAO {
+        final Map<Integer, Product> byId = new HashMap<>();
+
+        @Override
+        public Product findPublicById(int productId) {
+            return byId.get(productId);
+        }
+    }
+
+    private static class StubOrderDAO extends OrderDAO {
+        final Map<Integer, Order> ordersById = new HashMap<>();
+        boolean placeOrderCalled;
+        int capturedUserId;
+        String capturedAddress;
+        Map<Integer, Integer> capturedCart;
+        int nextOrderId = 100;
+        RuntimeException throwOnPlace;
+
+        @Override
+        public int placeOrder(int userId, String shippingAddress, Map<Integer, Integer> productQuantities) {
+            placeOrderCalled = true;
+            capturedUserId = userId;
+            capturedAddress = shippingAddress;
+            capturedCart = new LinkedHashMap<>(productQuantities);
+            if (throwOnPlace != null) {
+                throw throwOnPlace;
+            }
+            return nextOrderId;
+        }
+
+        @Override
+        public Order findByIdAndUserId(int orderId, int userId) {
+            Order o = ordersById.get(orderId);
+            if (o != null && o.getCustomerId() == userId) {
+                return o;
+            }
+            return null;
+        }
+    }
+
+    private static class ServletHarness {
+        final Map<String, Object> reqAttrs = new HashMap<>();
+        final AtomicReference<String> forwardedTo = new AtomicReference<>();
+        final AtomicReference<String> redirectedTo = new AtomicReference<>();
+        final HttpSession session;
+        final HttpServletRequest request;
+        final HttpServletResponse response;
+
+        ServletHarness(Map<String, String> params, Map<String, Object> sessionAttrs) {
+            this.session = (HttpSession) Proxy.newProxyInstance(
+                    HttpSession.class.getClassLoader(),
+                    new Class<?>[]{HttpSession.class},
+                    (proxy, method, args) -> {
+                        switch (method.getName()) {
+                            case "getAttribute":
+                                return sessionAttrs.get(args[0]);
+                            case "setAttribute":
+                                sessionAttrs.put((String) args[0], args[1]);
+                                return null;
+                            case "removeAttribute":
+                                sessionAttrs.remove(args[0]);
+                                return null;
+                            default:
+                                return null;
+                        }
+                    });
+
+            this.request = (HttpServletRequest) Proxy.newProxyInstance(
+                    HttpServletRequest.class.getClassLoader(),
+                    new Class<?>[]{HttpServletRequest.class},
+                    (proxy, method, args) -> {
+                        switch (method.getName()) {
+                            case "getContextPath":
+                                return "/QLBHDT";
+                            case "getParameter":
+                                return params.get(args[0]);
+                            case "setAttribute":
+                                reqAttrs.put((String) args[0], args[1]);
+                                return null;
+                            case "getAttribute":
+                                return reqAttrs.get(args[0]);
+                            case "getSession":
+                                return session;
+                            case "getRequestDispatcher":
+                                String target = (String) args[0];
+                                return Proxy.newProxyInstance(
+                                        RequestDispatcher.class.getClassLoader(),
+                                        new Class<?>[]{RequestDispatcher.class},
+                                        (dp, dm, da) -> {
+                                            if ("forward".equals(dm.getName())) {
+                                                forwardedTo.set(target);
+                                            }
+                                            return null;
+                                        });
+                            default:
+                                return null;
+                        }
+                    });
+
+            this.response = (HttpServletResponse) Proxy.newProxyInstance(
+                    HttpServletResponse.class.getClassLoader(),
+                    new Class<?>[]{HttpServletResponse.class},
+                    (proxy, method, args) -> {
+                        if ("sendRedirect".equals(method.getName())) {
+                            redirectedTo.set((String) args[0]);
+                        }
+                        return null;
+                    });
+        }
+    }
+}

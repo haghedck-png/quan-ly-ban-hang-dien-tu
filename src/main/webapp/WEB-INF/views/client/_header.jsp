@@ -56,6 +56,21 @@
             </form>
 
             <div class="header-actions">
+                <c:set var="headerCartCount" value="${not empty sessionScope.cartTotalItems ? sessionScope.cartTotalItems : 0}" />
+                <a href="${pageContext.request.contextPath}/cart"
+                   class="header-cart-link ${currentNav == 'cart' ? 'active' : ''}"
+                   <c:if test="${currentNav == 'cart'}">aria-current="page"</c:if>
+                   aria-label="Giỏ hàng, <c:out value='${headerCartCount}' /> sản phẩm">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="9" cy="21" r="1"></circle>
+                        <circle cx="20" cy="21" r="1"></circle>
+                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                    </svg>
+                    <span class="header-cart-label">Giỏ hàng</span>
+                    <span class="cart-badge ${headerCartCount > 0 ? 'has-items' : ''}" id="headerCartBadge">
+                        <c:out value="${headerCartCount}" />
+                    </span>
+                </a>
                 <c:choose>
                     <c:when test="${empty sessionScope.currentUser}">
                         <a href="${pageContext.request.contextPath}/login" class="btn btn-sm btn-nav-ghost">
