@@ -1,0 +1,206 @@
+package com.coretech.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+
+import java.io.Serializable;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+// Entity ánh xạ bảng Orders kèm thông tin tổng hợp và danh sách chi tiết đơn hàng
+@Entity
+@Table(name = "Orders")
+public class Order implements Serializable {
+    private static final long serialVersionUID = 1L;
+
+    public static final String CHANNEL_ONLINE = "ONLINE";
+    public static final String CHANNEL_POS = "POS";
+
+    public static final String STATUS_PENDING = "PENDING";
+    public static final String STATUS_PENDING_APPROVAL = "PENDING_APPROVAL";
+    public static final String STATUS_CONFIRMED = "CONFIRMED";
+    public static final String STATUS_SHIPPING = "SHIPPING";
+    public static final String STATUS_COMPLETED = "COMPLETED";
+    public static final String STATUS_CANCELLED = "CANCELLED";
+
+    // Ngưỡng đơn lớn tự động chuyển trạng thái chờ Admin duyệt
+    public static final BigDecimal APPROVAL_THRESHOLD = new BigDecimal("50000000");
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "order_id")
+    private int orderId;
+
+    @Column(name = "customer_id", nullable = false)
+    private int customerId;
+
+    @Column(name = "staff_id")
+    private Integer staffId;
+
+    @Column(name = "promo_id")
+    private Integer promoId;
+
+    @Column(name = "order_channel", nullable = false, length = 10)
+    private String orderChannel = CHANNEL_ONLINE;
+
+    @Column(name = "status", nullable = false, length = 20)
+    private String status = STATUS_PENDING;
+
+    @Column(name = "shipping_address", nullable = false, length = 255)
+    private String shippingAddress;
+
+    @Column(name = "created_date", nullable = false)
+    private LocalDateTime createdDate;
+
+    // Quan hệ chỉ đọc sang Users phục vụ JPQL, không xung đột cột customer_id
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "customer_id", insertable = false, updatable = false)
+    private User customer;
+
+    // Thuộc tính phụ được nạp sẵn trong OrderDAO để tránh LazyInitializationException
+    @Transient
+    private List<OrderDetail> items = new ArrayList<>();
+
+    @Transient
+    private BigDecimal totalAmount = BigDecimal.ZERO;
+
+    @Transient
+    private int totalQuantity;
+
+    @Transient
+    private String promoCode;
+
+    public Order() {
+    }
+
+    public Order(int orderId, int customerId, Integer staffId, Integer promoId,
+                 String orderChannel, String status, String shippingAddress, LocalDateTime createdDate) {
+        this.orderId = orderId;
+        this.customerId = customerId;
+        this.staffId = staffId;
+        this.promoId = promoId;
+        this.orderChannel = orderChannel;
+        this.status = status;
+        this.shippingAddress = shippingAddress;
+        this.createdDate = createdDate;
+    }
+
+    // Kiểm tra đơn có đang ở trạng thái cho phép khách tự hủy hay không
+    public boolean isCancellableByCustomer() {
+        return STATUS_PENDING.equals(status) || STATUS_PENDING_APPROVAL.equals(status);
+    }
+
+    public int getOrderId() {
+        return orderId;
+    }
+
+    public void setOrderId(int orderId) {
+        this.orderId = orderId;
+    }
+
+    public int getCustomerId() {
+        return customerId;
+    }
+
+    public void setCustomerId(int customerId) {
+        this.customerId = customerId;
+    }
+
+    public Integer getStaffId() {
+        return staffId;
+    }
+
+    public void setStaffId(Integer staffId) {
+        this.staffId = staffId;
+    }
+
+    public Integer getPromoId() {
+        return promoId;
+    }
+
+    public void setPromoId(Integer promoId) {
+        this.promoId = promoId;
+    }
+
+    public String getOrderChannel() {
+        return orderChannel;
+    }
+
+    public void setOrderChannel(String orderChannel) {
+        this.orderChannel = orderChannel;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
+    }
+
+    public String getShippingAddress() {
+        return shippingAddress;
+    }
+
+    public void setShippingAddress(String shippingAddress) {
+        this.shippingAddress = shippingAddress;
+    }
+
+    public LocalDateTime getCreatedDate() {
+        return createdDate;
+    }
+
+    public void setCreatedDate(LocalDateTime createdDate) {
+        this.createdDate = createdDate;
+    }
+
+    public User getCustomer() {
+        return customer;
+    }
+
+    public void setCustomer(User customer) {
+        this.customer = customer;
+    }
+
+    public List<OrderDetail> getItems() {
+        return items;
+    }
+
+    public void setItems(List<OrderDetail> items) {
+        this.items = (items != null) ? items : new ArrayList<>();
+    }
+
+    public BigDecimal getTotalAmount() {
+        return totalAmount;
+    }
+
+    public void setTotalAmount(BigDecimal totalAmount) {
+        this.totalAmount = (totalAmount != null) ? totalAmount : BigDecimal.ZERO;
+    }
+
+    public int getTotalQuantity() {
+        return totalQuantity;
+    }
+
+    public void setTotalQuantity(int totalQuantity) {
+        this.totalQuantity = totalQuantity;
+    }
+
+    public String getPromoCode() {
+        return promoCode;
+    }
+
+    public void setPromoCode(String promoCode) {
+        this.promoCode = promoCode;
+    }
+}
