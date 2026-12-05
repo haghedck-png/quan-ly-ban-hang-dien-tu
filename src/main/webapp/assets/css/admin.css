@@ -1153,6 +1153,76 @@ a.page-link:hover {
     }
 }
 
+/* ==========================================================================
+   Mở rộng cho module Quản lý người dùng (/admin/users): Badge vai trò & nhãn phụ
+   ========================================================================== */
+.user-meta-sub {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    word-break: break-word;
+}
+
+.self-pill {
+    display: inline-block;
+    margin-left: var(--space-1);
+    padding: 1px 7px;
+    border-radius: var(--radius-pill);
+    font-size: 11px;
+    font-weight: 700;
+    background-color: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    color: #6EE7B7;
+    vertical-align: middle;
+}
+
+.role-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    padding: 3px var(--space-3);
+    border-radius: var(--radius-pill);
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.role-admin {
+    background-color: rgba(239, 68, 68, 0.16);
+    border-color: rgba(239, 68, 68, 0.45);
+    color: #FCA5A5;
+}
+
+.role-sales {
+    background-color: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.45);
+    color: #7DD3FC;
+}
+
+.role-warehouse {
+    background-color: rgba(245, 158, 11, 0.16);
+    border-color: rgba(245, 158, 11, 0.45);
+    color: #FCD34D;
+}
+
+.role-technical {
+    background-color: rgba(167, 139, 250, 0.18);
+    border-color: rgba(167, 139, 250, 0.45);
+    color: #C4B5FD;
+}
+
+.role-customer {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: #6EE7B7;
+}
+
+.form-control[readonly] {
+    opacity: 0.75;
+    background-color: var(--bg-surface-subtle);
+    cursor: not-allowed;
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

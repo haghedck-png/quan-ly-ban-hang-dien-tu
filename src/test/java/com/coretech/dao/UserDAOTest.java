@@ -7,6 +7,8 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 // Kiểm thử tích hợp các phương thức đăng ký trong UserDAO bằng JPA trên CSDL QLBHDTnew (tự xóa dữ liệu tạm)
@@ -85,6 +87,105 @@ class UserDAOTest {
         assertFalse(userDAO.existsByUsername(tempUsername1));
         assertFalse(userDAO.existsByUsername(tempUsername2));
         assertEquals(countBefore, countUsers(), "Số dòng bảng Users sau khi xóa tạm phải giữ nguyên như ban đầu");
+    }
+
+    @Test
+    void findFilteredVaCountFilteredVaDemKhoaNgoai_khopDuLieuMau() {
+        long totalAll = userDAO.countFiltered(null, null, null);
+        assertTrue(totalAll >= 7);
+
+        // Lọc theo vai trò SALES -> có sales01, không trả password hash
+        List<User> salesList = userDAO.findFiltered("sales01", "SALES", Boolean.TRUE, 1, 10);
+        assertEquals(1, salesList.size());
+        assertEquals("sales01", salesList.get(0).getUsername());
+        assertEquals("SALES", salesList.get(0).getRoleName());
+        assertNull(salesList.get(0).getPassword(), "Danh sách admin không được trả password hash");
+
+        // Lọc tài khoản bị khóa -> có khach03
+        List<User> lockedList = userDAO.findFiltered("khach03", "CUSTOMER", Boolean.FALSE, 1, 10);
+        assertEquals(1, lockedList.size());
+        assertFalse(lockedList.get(0).isIsActive());
+
+        // Chống tràn offset -> trả danh sách rỗng, không văng lỗi
+        assertTrue(userDAO.findFiltered(null, null, null, Integer.MAX_VALUE, 10).isEmpty());
+
+        // Đếm khóa ngoại trên dữ liệu mẫu: khach01 (5) có đơn/đánh giá/bảo hành, kho01 (3) có phiếu nhập
+        assertTrue(userDAO.countOrders(5) >= 3);
+        assertTrue(userDAO.countReviews(5) >= 2);
+        assertTrue(userDAO.countWarrantyRequests(5) >= 2);
+        assertTrue(userDAO.countStockReceipts(3) >= 3);
+
+        // Loại trừ chính userId khi kiểm tra trùng
+        assertFalse(userDAO.existsByUsername("admin", 1));
+        assertFalse(userDAO.existsByEmail("admin@coretech.vn", 1));
+        assertTrue(userDAO.existsByUsername("admin", 2));
+    }
+
+    @Test
+    void adminCrudUser_themSuaGiuMatKhauDoiMatKhauKhoaVaXoaSach() {
+        long countBefore = countUsers();
+        String uname = "tmp_adm_" + System.currentTimeMillis();
+        String email = uname + "@coretech.vn";
+        int createdId = -1;
+
+        try {
+            User u = new User();
+            u.setUsername(uname);
+            u.setFullname("Nhân Viên Tạm");
+            u.setEmail(email);
+            u.setPhone("0909888777");
+            u.setRoleName("SALES");
+            u.setIsActive(true);
+            u.setPassword(PasswordUtil.hashPassword("pass123"));
+
+            createdId = userDAO.insertByAdmin(u);
+            assertTrue(createdId > 0);
+
+            User loaded = userDAO.findById(createdId);
+            assertNotNull(loaded);
+            assertEquals("SALES", loaded.getRoleName());
+            assertNull(loaded.getPassword(), "findById không được lộ password hash");
+
+            // Cập nhật KHÔNG đổi mật khẩu (password = null) -> giữ nguyên hash cũ "pass123"
+            User editNoPass = new User();
+            editNoPass.setUserId(createdId);
+            editNoPass.setFullname("Nhân Viên Đã Sửa");
+            editNoPass.setEmail(email);
+            editNoPass.setPhone("0909888666");
+            editNoPass.setRoleName("WAREHOUSE");
+            editNoPass.setIsActive(true);
+            editNoPass.setPassword(null);
+            assertTrue(userDAO.updateByAdmin(editNoPass));
+
+            User afterNoPass = userDAO.findByUsername(uname);
+            assertNotNull(afterNoPass);
+            assertEquals("WAREHOUSE", afterNoPass.getRoleName());
+            assertEquals("Nhân Viên Đã Sửa", afterNoPass.getFullname());
+            assertTrue(PasswordUtil.checkPassword("pass123", afterNoPass.getPassword()), "Phải giữ nguyên mật khẩu cũ");
+
+            // Cập nhật CÓ đổi mật khẩu -> hash mới khớp "newpass99"
+            editNoPass.setPassword(PasswordUtil.hashPassword("newpass99"));
+            assertTrue(userDAO.updateByAdmin(editNoPass));
+            User afterNewPass = userDAO.findByUsername(uname);
+            assertTrue(PasswordUtil.checkPassword("newpass99", afterNewPass.getPassword()));
+
+            // Khóa & mở khóa tài khoản
+            assertTrue(userDAO.toggleActive(createdId, false));
+            assertFalse(userDAO.findById(createdId).isIsActive());
+            assertTrue(userDAO.toggleActive(createdId, true));
+            assertTrue(userDAO.findById(createdId).isIsActive());
+
+            // Xóa sạch tài khoản tạm (không dính FK)
+            assertTrue(userDAO.delete(createdId));
+            assertNull(userDAO.findById(createdId));
+            createdId = -1;
+        } finally {
+            if (createdId > 0) {
+                deleteUserByUsername(uname);
+            }
+        }
+
+        assertEquals(countBefore, countUsers(), "Số dòng bảng Users sau khi test admin CRUD phải giữ nguyên");
     }
 
     private long countUsers() {

@@ -79,7 +79,9 @@
                 </span>
             </a>
 
-            <span class="nav-item nav-item-disabled" aria-disabled="true" title="Tính năng sắp ra mắt">
+            <a href="${pageContext.request.contextPath}/admin/users"
+               class="nav-item ${currentMenu == 'users' ? 'active' : ''}"
+               <c:if test="${currentMenu == 'users'}">aria-current="page"</c:if>>
                 <span class="nav-item-label">
                     <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
@@ -89,8 +91,7 @@
                     </svg>
                     <span>Quản lý người dùng</span>
                 </span>
-                <span class="badge-soon">Sắp ra mắt</span>
-            </span>
+            </a>
 
             <div class="sidebar-divider" role="separator"></div>
             <div class="nav-section-label">Điều hướng nhanh</div>

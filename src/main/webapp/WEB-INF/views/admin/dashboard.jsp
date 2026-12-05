@@ -69,7 +69,7 @@
                 </div>
             </article>
 
-            <article class="module-card is-disabled" aria-disabled="true">
+            <article class="module-card">
                 <div>
                     <div class="module-card-head">
                         <span class="module-icon" aria-hidden="true">
@@ -80,10 +80,15 @@
                                 <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                             </svg>
                         </span>
-                        <span class="badge-soon">Sắp ra mắt</span>
+                        <span class="mode-badge">Sẵn sàng</span>
                     </div>
                     <h2>Quản lý người dùng</h2>
-                    <p>Quản lý tài khoản nhân viên, khách hàng, phân quyền và trạng thái hoạt động.</p>
+                    <p>Quản lý tài khoản nhân viên, khách hàng, phân quyền 5 vai trò và trạng thái hoạt động.</p>
+                </div>
+                <div>
+                    <a href="${pageContext.request.contextPath}/admin/users" class="btn btn-primary">
+                        Mở quản lý người dùng
+                    </a>
                 </div>
             </article>
         </section>
