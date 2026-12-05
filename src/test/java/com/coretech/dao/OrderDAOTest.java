@@ -236,6 +236,100 @@ class OrderDAOTest {
         }
     }
 
+    @Test
+    void staffFindAllFilteredVaCountByStatusVaFindByIdForStaff_khopDuLieuMau() {
+        Map<String, Long> counts = orderDAO.countByStatus();
+        assertTrue(counts.get("ALL") >= 6);
+        assertTrue(counts.get(Order.STATUS_PENDING_APPROVAL) >= 1);
+        assertTrue(counts.get(Order.STATUS_COMPLETED) >= 3);
+
+        // Tìm đơn lớn mẫu #6 bằng "#6" + status PENDING_APPROVAL
+        long matched = orderDAO.countAllFiltered("#6", Order.STATUS_PENDING_APPROVAL);
+        assertEquals(1, matched);
+        List<Order> found = orderDAO.findAllFiltered("#6", Order.STATUS_PENDING_APPROVAL, 1, 10);
+        assertEquals(1, found.size());
+        assertEquals(6, found.get(0).getOrderId());
+        assertEquals("khach02", found.get(0).getCustomerUsername());
+        assertNotNull(found.get(0).getCustomerName());
+
+        // Đọc chi tiết đơn #2 cho staff -> đủ thông tin khách, nhân viên, promo WELCOME10 và items
+        Order detail2 = orderDAO.findByIdForStaff(2);
+        assertNotNull(detail2);
+        assertEquals("WELCOME10", detail2.getPromoCode());
+        assertEquals("khach01", detail2.getCustomerUsername());
+        assertNotNull(detail2.getStaffName());
+        assertEquals(2, detail2.getItems().size());
+        assertNotNull(detail2.getItems().get(0).getProductName());
+
+        // Chống tràn offset
+        assertTrue(orderDAO.findAllFiltered(null, null, Integer.MAX_VALUE, 10).isEmpty());
+    }
+
+    @Test
+    void updateOrderStatus_mayTrangThaiDuyetDonLonVaHuyHoanKhoNguyenTu() {
+        Product p1Before = productDAO.findById(1);
+        Product p9Before = productDAO.findById(9);
+        assertNotNull(p1Before);
+        assertNotNull(p9Before);
+        int origStock1 = p1Before.getStockQuantity();
+        int origStock9 = p9Before.getStockQuantity();
+
+        int bigOrderId = -1;
+        int normalOrderId = -1;
+        try {
+            // 1. Đơn lớn >= 50tr (3 x iPhone 15 = 66tr -> PENDING_APPROVAL)
+            bigOrderId = orderDAO.placeOrder(5, "100 Nguyễn Huệ, TP.HCM", Collections.singletonMap(1, 3));
+            assertEquals(Order.STATUS_PENDING_APPROVAL, orderDAO.findByIdForStaff(bigOrderId).getStatus());
+
+            // SALES (isAdmin = false) KHÔNG được duyệt hoặc hủy đơn PENDING_APPROVAL
+            int finalBigId = bigOrderId;
+            assertThrows(OrderDAO.OrderBusinessException.class,
+                    () -> orderDAO.updateOrderStatus(finalBigId, Order.STATUS_CONFIRMED, 2, false));
+            assertThrows(OrderDAO.OrderBusinessException.class,
+                    () -> orderDAO.updateOrderStatus(finalBigId, Order.STATUS_CANCELLED, 2, false));
+            assertEquals(Order.STATUS_PENDING_APPROVAL, orderDAO.findByIdForStaff(bigOrderId).getStatus());
+
+            // ADMIN duyệt -> CONFIRMED
+            assertTrue(orderDAO.updateOrderStatus(bigOrderId, Order.STATUS_CONFIRMED, 1, true));
+            assertEquals(Order.STATUS_CONFIRMED, orderDAO.findByIdForStaff(bigOrderId).getStatus());
+
+            // Chặn chuyển ngược CONFIRMED -> PENDING và chặn nhảy cóc CONFIRMED -> COMPLETED
+            assertThrows(OrderDAO.OrderBusinessException.class,
+                    () -> orderDAO.updateOrderStatus(finalBigId, Order.STATUS_PENDING, 2, false));
+            assertThrows(OrderDAO.OrderBusinessException.class,
+                    () -> orderDAO.updateOrderStatus(finalBigId, Order.STATUS_COMPLETED, 2, false));
+
+            // SALES đẩy tiếp CONFIRMED -> SHIPPING -> COMPLETED
+            assertTrue(orderDAO.updateOrderStatus(bigOrderId, Order.STATUS_SHIPPING, 2, false));
+            assertEquals(Order.STATUS_SHIPPING, orderDAO.findByIdForStaff(bigOrderId).getStatus());
+            assertTrue(orderDAO.updateOrderStatus(bigOrderId, Order.STATUS_COMPLETED, 2, false));
+            assertEquals(Order.STATUS_COMPLETED, orderDAO.findByIdForStaff(bigOrderId).getStatus());
+
+            // Chặn sửa/hủy đơn đã COMPLETED
+            assertThrows(OrderDAO.OrderBusinessException.class,
+                    () -> orderDAO.updateOrderStatus(finalBigId, Order.STATUS_CANCELLED, 1, true));
+
+            // 2. Đơn thường (2 x Chuột G102 -> PENDING), chuyển CONFIRMED rồi Hủy -> hoàn kho nguyên tử, chống hủy đúp
+            normalOrderId = orderDAO.placeOrder(5, "200 Lê Lợi, TP.HCM", Collections.singletonMap(9, 2));
+            assertEquals(origStock9 - 2, productDAO.findById(9).getStockQuantity());
+            assertTrue(orderDAO.updateOrderStatus(normalOrderId, Order.STATUS_CONFIRMED, 2, false));
+            assertTrue(orderDAO.updateOrderStatus(normalOrderId, Order.STATUS_CANCELLED, 2, false));
+            assertEquals(Order.STATUS_CANCELLED, orderDAO.findByIdForStaff(normalOrderId).getStatus());
+            assertEquals(origStock9, productDAO.findById(9).getStockQuantity(), "Hủy đơn phải hoàn nguyên tồn kho");
+
+            // Gọi hủy lần 2 -> ném ngoại lệ và KHÔNG cộng kho đúp
+            int finalNormalId = normalOrderId;
+            assertThrows(OrderDAO.OrderBusinessException.class,
+                    () -> orderDAO.updateOrderStatus(finalNormalId, Order.STATUS_CANCELLED, 1, true));
+            assertEquals(origStock9, productDAO.findById(9).getStockQuantity(), "Không được hoàn kho đúp");
+        } finally {
+            cleanupTempOrder(bigOrderId);
+            cleanupTempOrder(normalOrderId);
+            restoreStock(1, origStock1);
+            restoreStock(9, origStock9);
+        }
+    }
+
     private long countAllOrders() {
         EntityManager em = JPAUtil.getEntityManager();
         try {

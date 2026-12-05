@@ -90,6 +90,20 @@ class AuthFilterTest {
     }
 
     @Test
+    void hasAccess_khuVucSales_chiChoPhepAdminVaSales_chanWarehouseTechnicalCustomer() {
+        for (String path : new String[]{"/staff/sales", "/staff/sales/orders"}) {
+            assertTrue(AuthFilter.hasAccess(path, "ADMIN"));
+            assertTrue(AuthFilter.hasAccess(path, "SALES"));
+
+            assertFalse(AuthFilter.hasAccess(path, "WAREHOUSE"));
+            assertFalse(AuthFilter.hasAccess(path, "TECHNICAL"));
+            assertFalse(AuthFilter.hasAccess(path, "CUSTOMER"));
+            assertFalse(AuthFilter.hasAccess(path, "ACCOUNTANT"));
+            assertFalse(AuthFilter.hasAccess(path, null));
+        }
+    }
+
+    @Test
     void hasAccess_checkoutProfileOrders_choPhepMoiRoleHopLeDaDangNhap() {
         String[] paths = {"/checkout", "/profile", "/orders", "/orders/my-orders"};
         String[] validRoles = {"ADMIN", "SALES", "WAREHOUSE", "TECHNICAL", "CUSTOMER"};

@@ -80,6 +80,19 @@ public class Order implements Serializable {
     @Transient
     private String promoCode;
 
+    // Thông tin khách hàng & nhân viên xử lý nạp sẵn cho khu vực Sales/Admin
+    @Transient
+    private String customerName;
+
+    @Transient
+    private String customerUsername;
+
+    @Transient
+    private String customerPhone;
+
+    @Transient
+    private String staffName;
+
     public Order() {
     }
 
@@ -98,6 +111,30 @@ public class Order implements Serializable {
     // Kiểm tra đơn có đang ở trạng thái cho phép khách tự hủy hay không
     public boolean isCancellableByCustomer() {
         return STATUS_PENDING.equals(status) || STATUS_PENDING_APPROVAL.equals(status);
+    }
+
+    // Kiểm tra đơn có đang ở trạng thái chờ Admin phê duyệt hay không
+    public boolean isPendingApproval() {
+        return STATUS_PENDING_APPROVAL.equals(status);
+    }
+
+    // Kiểm tra đơn đã kết thúc (không thể thay đổi trạng thái)
+    public boolean isTerminalStatus() {
+        return STATUS_COMPLETED.equals(status) || STATUS_CANCELLED.equals(status);
+    }
+
+    // Trạng thái kế tiếp hợp lệ theo quy trình xử lý chuẩn (cho nút đẩy bước nhanh)
+    public String getNextForwardStatus() {
+        if (STATUS_PENDING.equals(status)) {
+            return STATUS_CONFIRMED;
+        }
+        if (STATUS_CONFIRMED.equals(status)) {
+            return STATUS_SHIPPING;
+        }
+        if (STATUS_SHIPPING.equals(status)) {
+            return STATUS_COMPLETED;
+        }
+        return null;
     }
 
     public int getOrderId() {
@@ -202,5 +239,37 @@ public class Order implements Serializable {
 
     public void setPromoCode(String promoCode) {
         this.promoCode = promoCode;
+    }
+
+    public String getCustomerName() {
+        return customerName;
+    }
+
+    public void setCustomerName(String customerName) {
+        this.customerName = customerName;
+    }
+
+    public String getCustomerUsername() {
+        return customerUsername;
+    }
+
+    public void setCustomerUsername(String customerUsername) {
+        this.customerUsername = customerUsername;
+    }
+
+    public String getCustomerPhone() {
+        return customerPhone;
+    }
+
+    public void setCustomerPhone(String customerPhone) {
+        this.customerPhone = customerPhone;
+    }
+
+    public String getStaffName() {
+        return staffName;
+    }
+
+    public void setStaffName(String staffName) {
+        this.staffName = staffName;
     }
 }

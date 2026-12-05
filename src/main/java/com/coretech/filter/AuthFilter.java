@@ -32,6 +32,10 @@ public class AuthFilter implements Filter {
     public static final String ROLE_TECHNICAL = "TECHNICAL";
     public static final String ROLE_CUSTOMER = "CUSTOMER";
 
+    private static final Set<String> SALES_ALLOWED_ROLES = Set.of(
+            ROLE_ADMIN, ROLE_SALES
+    );
+
     private static final Set<String> STAFF_ALLOWED_ROLES = Set.of(
             ROLE_ADMIN, ROLE_SALES, ROLE_WAREHOUSE, ROLE_TECHNICAL
     );
@@ -106,6 +110,11 @@ public class AuthFilter implements Filter {
         return "/admin".equals(path) || (path != null && path.startsWith("/admin/"));
     }
 
+    // Kiểm tra đường dẫn thuộc phân hệ bán hàng (/staff/sales hoặc /staff/sales/*)
+    public static boolean isSalesPath(String path) {
+        return "/staff/sales".equals(path) || (path != null && path.startsWith("/staff/sales/"));
+    }
+
     // Kiểm tra đường dẫn thuộc khu vực nhân viên (/staff hoặc /staff/*)
     public static boolean isStaffPath(String path) {
         return "/staff".equals(path) || (path != null && path.startsWith("/staff/"));
@@ -136,6 +145,9 @@ public class AuthFilter implements Filter {
         }
         if (isAdminPath(path)) {
             return ROLE_ADMIN.equals(roleName);
+        }
+        if (isSalesPath(path)) {
+            return SALES_ALLOWED_ROLES.contains(roleName);
         }
         if (isStaffPath(path)) {
             return STAFF_ALLOWED_ROLES.contains(roleName);

@@ -1223,6 +1223,190 @@ a.page-link:hover {
     cursor: not-allowed;
 }
 
+/* ==========================================================================
+   Mở rộng cho module Quản lý & Xử lý đơn hàng (/staff/sales/orders)
+   ========================================================================== */
+.stats-strip-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.stat-card-link {
+    transition: border-color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.stat-card-link:hover {
+    border-color: var(--accent-primary);
+    background-color: #243247;
+    transform: translateY(-1px);
+}
+
+.stat-card-link.is-active {
+    border-color: var(--accent-primary);
+    box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+
+.stat-card-approval {
+    border-color: rgba(167, 139, 250, 0.42);
+}
+
+.stat-value-approval {
+    color: #C4B5FD;
+}
+
+.stat-value-warning {
+    color: var(--warning-text);
+}
+
+.sales-filter-form {
+    display: grid;
+    grid-template-columns: minmax(220px, 1.5fr) minmax(220px, 1fr) auto;
+    gap: var(--space-3);
+    align-items: end;
+}
+
+.order-detail-panel {
+    margin-bottom: var(--space-5);
+    border-color: var(--border-strong);
+}
+
+.order-detail-head-left {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+}
+
+.order-meta-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    margin-bottom: var(--space-5);
+}
+
+.order-meta-box {
+    background-color: var(--bg-canvas);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    padding: var(--space-3) var(--space-4);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.order-meta-full {
+    grid-column: 1 / -1;
+}
+
+.order-meta-label {
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.order-meta-val {
+    font-size: 14px;
+    color: var(--text-primary);
+    word-break: break-word;
+}
+
+.order-items-wrap {
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    margin-bottom: var(--space-5);
+}
+
+.order-grand-total {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--accent-primary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.order-money-emerald {
+    color: #6EE7B7;
+}
+
+.order-action-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border-default);
+}
+
+.approval-notice-box {
+    flex: 1;
+    min-width: 240px;
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background-color: rgba(167, 139, 250, 0.14);
+    border: 1px solid rgba(167, 139, 250, 0.42);
+    color: #DDD6FE;
+    font-size: 13.5px;
+}
+
+.admin-table tbody tr.approval-highlight-row {
+    background-color: rgba(167, 139, 250, 0.08);
+    box-shadow: inset 3px 0 0 #A78BFA;
+}
+
+/* 6 badge trạng thái đơn hàng trên nền tối (WCAG AA) */
+.order-st-approval {
+    background-color: rgba(167, 139, 250, 0.18);
+    border-color: rgba(167, 139, 250, 0.48);
+    color: #DDD6FE;
+}
+
+.order-st-pending {
+    background-color: var(--warning-soft);
+    border-color: var(--warning-border);
+    color: var(--warning-text);
+}
+
+.order-st-confirmed {
+    background-color: var(--info-soft);
+    border-color: var(--info-border);
+    color: var(--info-text);
+}
+
+.order-st-shipping {
+    background-color: rgba(34, 211, 238, 0.16);
+    border-color: rgba(34, 211, 238, 0.45);
+    color: #67E8F9;
+}
+
+.order-st-completed {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: #6EE7B7;
+}
+
+.order-st-cancelled {
+    background-color: var(--danger-soft);
+    border-color: var(--danger-border);
+    color: var(--danger-text);
+}
+
+@media (max-width: 1120px) {
+    .stats-strip-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .sales-filter-form {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 600px) {
+    .stats-strip-4,
+    .order-meta-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
