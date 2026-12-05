@@ -48,6 +48,25 @@ class CheckoutServletTest {
     }
 
     @Test
+    void doGet_gioHopLe_napGiaTuoiTuDBVaCoTrangThaiCanDuyet() throws Exception {
+        StubProductDAO pDao = new StubProductDAO();
+        pDao.byId.put(1, new Product(1, 1, "iPhone 15 128GB", "Chip A16", new BigDecimal("22000000"), 10, true));
+        StubOrderDAO oDao = new StubOrderDAO();
+
+        Map<String, Object> sessionAttrs = new HashMap<>();
+        sessionAttrs.put("currentUser", sampleCustomer(5, "khach01", "Nguyễn Văn An"));
+        sessionAttrs.put(CartServlet.SESSION_CART_KEY, new LinkedHashMap<>(Map.of(1, 3)));
+
+        ServletHarness h = new ServletHarness(Map.of(), sessionAttrs);
+        new CheckoutServlet(pDao, oDao).doGet(h.request, h.response);
+
+        assertEquals("/WEB-INF/views/client/checkout.jsp", h.forwardedTo.get());
+        assertEquals(3, h.reqAttrs.get("cartTotalItems"));
+        assertEquals(0, new BigDecimal("66000000").compareTo((BigDecimal) h.reqAttrs.get("cartSubtotal")));
+        assertEquals(true, h.reqAttrs.get("requiresApproval"));
+    }
+
+    @Test
     void doPost_validateDiaChiLoi_giuFormVaGioHangKhongTaoDon() throws Exception {
         StubProductDAO pDao = new StubProductDAO();
         pDao.byId.put(9, new Product(9, 4, "Chuột Logitech G102", "8000 DPI", new BigDecimal("400000"), 50, true));

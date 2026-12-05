@@ -63,9 +63,13 @@ public class CartServlet extends HttpServlet {
                 subtotal = hydrated.subtotal;
                 totalItems = hydrated.totalItems;
 
-                // Đồng bộ lại session nếu có sản phẩm bị gỡ hoặc điều chỉnh theo tồn kho thực tế
-                if (session != null && hydrated.modified) {
-                    syncCartSession(session, hydrated.cleanedCart);
+                // Đồng bộ lại session để badge số lượng luôn khớp thực tế (kể cả khi không điều chỉnh món)
+                if (session != null) {
+                    if (hydrated.modified) {
+                        syncCartSession(session, hydrated.cleanedCart);
+                    } else {
+                        session.setAttribute(SESSION_CART_TOTAL_KEY, totalItems);
+                    }
                 }
             } else if (session != null) {
                 session.setAttribute(SESSION_CART_TOTAL_KEY, 0);

@@ -151,7 +151,8 @@ public class CheckoutServlet extends HttpServlet {
             request.getRequestDispatcher(CHECKOUT_VIEW).forward(request, response);
         } catch (RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Loi CSDL tai CheckoutServlet (confirmation)", e);
-            request.setAttribute("error", "Không thể tải thông tin xác nhận đơn hàng lúc này, vui lòng thử lại sau.");
+            populateFallbackAttributes(request, "",
+                    "Không thể tải thông tin xác nhận đơn hàng lúc này, vui lòng thử lại sau.");
             request.getRequestDispatcher(CHECKOUT_VIEW).forward(request, response);
         }
     }

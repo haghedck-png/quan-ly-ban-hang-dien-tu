@@ -24,10 +24,15 @@ class OrderDAOTest {
 
     @Test
     void docDonHangMauVaChongIDOR_traVeDungDuLieuVaChanXemDonNguoiKhac() {
-        // khach01 (user_id = 5) có 3 đơn mẫu: 5 (PENDING), 2 (COMPLETED, WELCOME10), 1 (COMPLETED)
+        // khach01 (user_id = 5) có ít nhất 3 đơn mẫu: 5 (PENDING), 2 (COMPLETED, WELCOME10), 1 (COMPLETED)
         List<Order> khach01Orders = orderDAO.findByUserId(5);
         assertTrue(khach01Orders.size() >= 3);
-        assertEquals(5, khach01Orders.get(0).getOrderId(), "Phải sắp xếp order_id giảm dần (mới nhất trước)");
+        for (int i = 1; i < khach01Orders.size(); i++) {
+            assertTrue(khach01Orders.get(i - 1).getOrderId() > khach01Orders.get(i).getOrderId(),
+                    "Phải sắp xếp order_id giảm dần (mới nhất trước)");
+        }
+        assertTrue(khach01Orders.stream().anyMatch(o -> o.getOrderId() == 5));
+        assertTrue(khach01Orders.stream().anyMatch(o -> o.getOrderId() == 1));
 
         Order seedOrder2 = khach01Orders.stream()
                 .filter(o -> o.getOrderId() == 2)

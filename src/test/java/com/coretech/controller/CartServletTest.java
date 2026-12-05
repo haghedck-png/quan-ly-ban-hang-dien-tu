@@ -159,7 +159,18 @@ class CartServletTest {
         assertEquals("/QLBHDT/cart?message=removed", hZero.redirectedTo.get());
         assertEquals(1, sessionAttrs.get(CartServlet.SESSION_CART_TOTAL_KEY));
 
-        // Clear -> rỗng hoàn toàn
+        // Remove trực tiếp bằng action=remove -> gỡ món 10, còn 0
+        ServletHarness hRemove = new ServletHarness(
+                Map.of("action", "remove", "productId", "10"),
+                sessionAttrs);
+        new CartServlet(pDao).doPost(hRemove.request, hRemove.response);
+        assertEquals("/QLBHDT/cart?message=removed", hRemove.redirectedTo.get());
+        assertEquals(0, sessionAttrs.get(CartServlet.SESSION_CART_TOTAL_KEY));
+        assertNull(sessionAttrs.get(CartServlet.SESSION_CART_KEY));
+
+        // Nạp lại 1 món rồi clear -> rỗng hoàn toàn
+        sessionAttrs.put(CartServlet.SESSION_CART_KEY, new LinkedHashMap<>(Map.of(9, 2)));
+        sessionAttrs.put(CartServlet.SESSION_CART_TOTAL_KEY, 2);
         ServletHarness hClear = new ServletHarness(Map.of("action", "clear"), sessionAttrs);
         new CartServlet(pDao).doPost(hClear.request, hClear.response);
         assertEquals("/QLBHDT/cart?message=cleared", hClear.redirectedTo.get());

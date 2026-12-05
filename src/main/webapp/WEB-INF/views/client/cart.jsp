@@ -138,6 +138,36 @@
                     <span>Thao tác giỏ hàng không hợp lệ, vui lòng thử lại.</span>
                 </div>
             </c:when>
+            <c:when test="${param.error == 'stock'}">
+                <div class="alert alert-error" role="alert">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                    <span>Số lượng yêu cầu vượt quá tồn kho hiện có hoặc sản phẩm đã hết hàng.</span>
+                </div>
+            </c:when>
+            <c:when test="${param.error == 'unavailable'}">
+                <div class="alert alert-error" role="alert">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                    <span>Sản phẩm không tồn tại hoặc đã ngừng kinh doanh.</span>
+                </div>
+            </c:when>
+            <c:when test="${param.error == 'system'}">
+                <div class="alert alert-error" role="alert">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                    <span>Hệ thống đang bận hoặc có lỗi dữ liệu, vui lòng thử lại sau.</span>
+                </div>
+            </c:when>
         </c:choose>
 
         <!-- Cảnh báo điều chỉnh tồn kho tự động -->
