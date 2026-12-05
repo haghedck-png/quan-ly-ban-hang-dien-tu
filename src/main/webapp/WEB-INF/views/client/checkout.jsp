@@ -117,12 +117,18 @@
                         </div>
                     </div>
 
+                    <c:url var="orderDetailUrl" value="/orders">
+                        <c:param name="id" value="${orderConfirmed.orderId}" />
+                    </c:url>
                     <div class="confirm-actions">
-                        <a href="${pageContext.request.contextPath}/products" class="btn btn-lg btn-primary">
-                            Tiếp tục mua sắm
+                        <a href="<c:out value='${orderDetailUrl}' />" class="btn btn-lg btn-primary">
+                            Xem chi tiết đơn hàng
                         </a>
-                        <a href="${pageContext.request.contextPath}/home" class="btn btn-lg btn-secondary">
-                            Về trang chủ
+                        <a href="${pageContext.request.contextPath}/orders" class="btn btn-lg btn-outline-accent">
+                            Đơn hàng của tôi
+                        </a>
+                        <a href="${pageContext.request.contextPath}/products" class="btn btn-lg btn-secondary">
+                            Tiếp tục mua sắm
                         </a>
                     </div>
                 </section>

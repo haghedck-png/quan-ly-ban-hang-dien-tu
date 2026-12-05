@@ -36,6 +36,13 @@
                    <c:if test="${currentNav == 'products'}">aria-current="page"</c:if>>
                     Sản phẩm
                 </a>
+                <c:if test="${not empty sessionScope.currentUser}">
+                    <a href="${pageContext.request.contextPath}/orders"
+                       class="header-link ${currentNav == 'orders' ? 'active' : ''}"
+                       <c:if test="${currentNav == 'orders'}">aria-current="page"</c:if>>
+                        Đơn hàng
+                    </a>
+                </c:if>
             </nav>
 
             <form class="header-search" method="get" action="${pageContext.request.contextPath}/products" role="search">
