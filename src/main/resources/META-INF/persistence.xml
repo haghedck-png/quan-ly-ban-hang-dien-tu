@@ -15,6 +15,9 @@
         <class>com.coretech.entity.Review</class>
         <class>com.coretech.entity.Order</class>
         <class>com.coretech.entity.OrderDetail</class>
+        <class>com.coretech.entity.Supplier</class>
+        <class>com.coretech.entity.StockReceipt</class>
+        <class>com.coretech.entity.StockReceiptDetail</class>
 
         <properties>
             <!-- Giữ nguyên cấu trúc bảng QLBHDTnew, không tự động sửa DDL -->

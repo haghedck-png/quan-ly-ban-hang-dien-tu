@@ -1,0 +1,53 @@
+%% Sơ đồ tổ chức giao diện (Sitemap) hệ thống CoreTech - 16 Servlet thực tế
+
+flowchart TD
+    Root["CoreTech Web App (/QLBHDT)"]
+
+    subgraph Public["1. Khu vực Công khai (Storefront)"]
+        Home["/home (Trang chủ & Nổi bật)"]
+        Products["/products (Danh mục 2 cấp, Tìm theo specs, Phân trang)"]
+        Detail["/product-detail?id=... (Chi tiết, Tồn kho, Reviews)"]
+        Cart["/cart (Giỏ hàng Session: Thêm / Sửa / Xóa)"]
+        Auth["/login • /register • /logout (Xác thực BCrypt)"]
+    end
+
+    subgraph Customer["2. Khu vực Khách hàng (Đã đăng nhập)"]
+        Checkout["/checkout (Xác nhận & Đặt hàng nguyên tử)"]
+        Orders["/orders (Lịch sử, Xem chi tiết, Tự hủy đơn)"]
+    end
+
+    subgraph Admin["3. Khu vực Quản trị (/admin/* - Chỉ ADMIN)"]
+        AdminDash["/admin/dashboard (Tổng quan quản trị)"]
+        AdminCat["/admin/categories (CRUD Danh mục cha - con)"]
+        AdminProd["/admin/products (CRUD Sản phẩm & Tồn kho)"]
+        AdminUser["/admin/users (Quản lý User, Role, Khóa/Mở)"]
+    end
+
+    subgraph Staff["4. Khu vực Nhân viên (/staff/* - RBAC theo phòng ban)"]
+        StaffDash["/staff/dashboard (Điều hướng theo Role)"]
+        SalesOrd["/staff/sales/orders (SALES & ADMIN: Duyệt đơn lớn >= 50tr, Xử lý đơn)"]
+        Warehouse["/staff/warehouse (WAREHOUSE & ADMIN: Cảnh báo tồn, Nhập/Giảm kho)"]
+        Tech["/staff/technical (V2: Bảo hành / Đổi trả WarrantyRequests)"]
+    end
+
+    Root --> Public
+    Root --> Customer
+    Root --> Admin
+    Root --> Staff
+
+    Home --> Products
+    Products --> Detail
+    Detail --> Cart
+    Cart --> Checkout
+    Auth --> Checkout
+    Checkout --> Orders
+
+    AdminDash --> AdminCat
+    AdminDash --> AdminProd
+    AdminDash --> AdminUser
+    AdminDash --> SalesOrd
+    AdminDash --> Warehouse
+
+    StaffDash --> SalesOrd
+    StaffDash --> Warehouse
+    StaffDash -.-> Tech

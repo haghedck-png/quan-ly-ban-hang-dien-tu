@@ -77,12 +77,26 @@ class AuthFilterTest {
 
     @Test
     void hasAccess_khuVucStaff_choPhepNhanVienVaAdmin_chanCustomer() {
-        for (String path : new String[]{"/staff", "/staff/dashboard", "/staff/warehouse"}) {
+        for (String path : new String[]{"/staff", "/staff/dashboard"}) {
             assertTrue(AuthFilter.hasAccess(path, "ADMIN"));
             assertTrue(AuthFilter.hasAccess(path, "SALES"));
             assertTrue(AuthFilter.hasAccess(path, "WAREHOUSE"));
             assertTrue(AuthFilter.hasAccess(path, "TECHNICAL"));
 
+            assertFalse(AuthFilter.hasAccess(path, "CUSTOMER"));
+            assertFalse(AuthFilter.hasAccess(path, "ACCOUNTANT"));
+            assertFalse(AuthFilter.hasAccess(path, null));
+        }
+    }
+
+    @Test
+    void hasAccess_khuVucWarehouse_chiChoPhepAdminVaWarehouse_chanSalesTechnicalCustomer() {
+        for (String path : new String[]{"/staff/warehouse", "/staff/warehouse/receipts"}) {
+            assertTrue(AuthFilter.hasAccess(path, "ADMIN"));
+            assertTrue(AuthFilter.hasAccess(path, "WAREHOUSE"));
+
+            assertFalse(AuthFilter.hasAccess(path, "SALES"));
+            assertFalse(AuthFilter.hasAccess(path, "TECHNICAL"));
             assertFalse(AuthFilter.hasAccess(path, "CUSTOMER"));
             assertFalse(AuthFilter.hasAccess(path, "ACCOUNTANT"));
             assertFalse(AuthFilter.hasAccess(path, null));

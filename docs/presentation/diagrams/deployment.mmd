@@ -1,0 +1,28 @@
+%% Sơ đồ Kiến trúc 3 tầng & Mô hình Triển khai (Deployment Architecture) - CoreTech
+
+flowchart LR
+    subgraph Client["Client Tier (Trình duyệt Desktop / Mobile)"]
+        Browser["Web Browser\nHTML5 + CSS thuần (client.css / admin.css)\nJS Client Validation + Session Cookie"]
+    end
+
+    subgraph AppServer["Application Server Tier (Apache Tomcat 10.1 • Java 17 • WAR: QLBHDT.war)"]
+        direction TB
+        Filters["Filter Chain\n1. EncodingFilter (UTF-8)\n2. AuthFilter (RBAC 5 role + Anti-Cache)"]
+        Controllers["Servlet Controllers (16 Servlets • PRG Pattern)\nClient: Home, Products, Detail, Cart, Checkout, Orders, Auth\nAdmin: Dashboard, Categories, Products, Users\nStaff: Dashboard, SalesOrders, Warehouse"]
+        Views["View Layer (WEB-INF/views/*.jsp)\nJSP + JSTL 3.0 (jakarta.tags.*)\nChống XSS 100% bằng <c:out> / <c:url>"]
+        DAO["Persistence / DAO Layer (JPA 3.1 • Hibernate 6.4.4)\nCoreTechPU • JPAUtil (EntityManagerFactory)\n6 DAOs • 10 Entities • Atomic Transactions"]
+        Config["Cấu hình ngoài Git\ndb.properties (.gitignore)\nAppContextListener đóng EMF an toàn"]
+
+        Filters --> Controllers
+        Controllers --> Views
+        Controllers --> DAO
+        DAO -.-> Config
+    end
+
+    subgraph DbServer["Database Tier (Microsoft SQL Server • TCP 1433)"]
+        SQLDB[("QLBHDTnew\n12 bảng • Vietnamese_100_CI_AS\nhibernate.hbm2ddl.auto = none\nCHECK Constraints & Foreign Keys")]
+    end
+
+    Browser -- "HTTP / HTTPS\nGET & POST (PRG)" --> Filters
+    Views -- "HTML Response\n(UTF-8)" --> Browser
+    DAO -- "JDBC (mssql-jdbc)\nJPQL / Native SQL (Parameterized)" --> SQLDB

@@ -1407,6 +1407,48 @@ a.page-link:hover {
     }
 }
 
+/* ==========================================================================
+   Mở rộng cho module Quản lý Kho & Tồn kho (/staff/warehouse)
+   ========================================================================== */
+.stat-value-danger {
+    color: var(--danger-text);
+}
+
+.wh-actions-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+}
+
+.wh-inline-form {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+}
+
+.wh-supplier-select {
+    width: 155px;
+    min-height: 34px;
+    padding: 4px 8px;
+    font-size: 12.5px;
+}
+
+.wh-qty-input {
+    width: 70px;
+    min-height: 34px;
+    padding: 4px 6px;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.wh-receipts-card {
+    margin-top: var(--space-5);
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

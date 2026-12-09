@@ -67,6 +67,19 @@
                                 </span>
                             </a>
                         </c:if>
+                        <c:if test="${userRole == 'WAREHOUSE'}">
+                            <a href="${pageContext.request.contextPath}/staff/warehouse" class="nav-item">
+                                <span class="nav-item-label">
+                                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"></path>
+                                        <polyline points="12 12 20 7.5"></polyline>
+                                        <polyline points="12 12 12 21"></polyline>
+                                        <polyline points="12 12 4 7.5"></polyline>
+                                    </svg>
+                                    <span>Quản lý kho</span>
+                                </span>
+                            </a>
+                        </c:if>
                         <div class="sidebar-divider" role="separator"></div>
                         <a href="${pageContext.request.contextPath}/home" class="nav-item">
                             <span class="nav-item-label">
@@ -134,7 +147,7 @@
             </c:if>
 
             <c:if test="${userRole == 'ADMIN' or userRole == 'WAREHOUSE'}">
-                <article class="module-card is-disabled" aria-disabled="true">
+                <article class="module-card">
                     <div>
                         <div class="module-card-head">
                             <span class="module-icon" aria-hidden="true">
@@ -145,10 +158,15 @@
                                     <polyline points="12 12 4 7.5"></polyline>
                                 </svg>
                             </span>
-                            <span class="badge-soon">Sắp ra mắt</span>
+                            <span class="mode-badge">Sẵn sàng</span>
                         </div>
-                        <h2>Nhập kho &amp; Nhà cung cấp</h2>
-                        <p>Quản lý phiếu nhập kho, tồn kho thiết bị và công nợ nhà cung cấp.</p>
+                        <h2>Quản lý Kho &amp; Tồn kho</h2>
+                        <p>Cảnh báo sản phẩm hết/sắp hết hàng, nhập kho lập phiếu tự động và điều chỉnh tồn kho an toàn.</p>
+                    </div>
+                    <div>
+                        <a href="${pageContext.request.contextPath}/staff/warehouse" class="btn btn-primary">
+                            Mở quản lý kho
+                        </a>
                     </div>
                 </article>
             </c:if>

@@ -1,0 +1,43 @@
+%% Sơ đồ hoạt động (Activity Diagram): Quy trình Đặt hàng, Phê duyệt đơn lớn & Hoàn kho nguyên tử
+
+flowchart TD
+    Start(("Bắt đầu")) --> AddCart["[Khách hàng] Thêm sản phẩm vào giỏ hàng (/cart)\nLưu Map<productId, qty> trong HttpSession"]
+    AddCart --> GoCheckout["[Khách hàng] Nhấn Tiến hành đặt hàng (/checkout)"]
+    GoCheckout --> CheckAuth{"[AuthFilter]\nĐã đăng nhập?"}
+
+    CheckAuth -- "Chưa" --> RedirectLogin["Lưu redirectAfterLogin\nChuyển về /login?error=login_required"]
+    RedirectLogin --> LoginSuccess["Đăng nhập thành công\nchangeSessionId() + bảo toàn giỏ hàng"]
+    LoginSuccess --> ShowCheckout
+
+    CheckAuth -- "Rồi" --> ShowCheckout["[CheckoutServlet] Nạp lại giá & tồn kho từ DB\n(Không tin giá từ phía client)"]
+    ShowCheckout --> SubmitOrder["[Khách hàng] Nhập địa chỉ giao hàng & Xác nhận đặt"]
+
+    SubmitOrder --> TxBegin["[OrderDAO] Bắt đầu EntityTransaction nguyên tử"]
+    TxBegin --> AtomicStock{"Kiểm tra is_available = 1\nvà UPDATE stock = stock - qty\nWHERE stock >= qty?"}
+
+    AtomicStock -- "Thất bại\n(Hết hàng / Ngừng bán)" --> TxRollback["Rollback Transaction\nHiển thị lỗi thân thiện tại /checkout"]
+    TxRollback --> EndFail(("Kết thúc (Chưa tạo đơn)"))
+
+    AtomicStock -- "Thành công" --> CalcTotal["Chốt unit_price từ Products.price\nTính tổng giá trị đơn hàng"]
+    CalcTotal --> CheckLarge{"Tổng đơn hàng\n>= 50.000.000 đ?"}
+
+    CheckLarge -- "Có (Đơn lớn)" --> StatusPendingApproval["Lưu Orders (status = PENDING_APPROVAL)\n+ OrderDetails -> Commit & Xóa giỏ hàng"]
+    CheckLarge -- "Không" --> StatusPending["Lưu Orders (status = PENDING)\n+ OrderDetails -> Commit & Xóa giỏ hàng"]
+
+    StatusPendingApproval --> AdminDecision{"[ADMIN]\nPhê duyệt đơn lớn?"}
+    AdminDecision -- "Phê duyệt" --> StatusConfirmed["Chuyển trạng thái CONFIRMED\n(Ghi nhận staff_id)"]
+    AdminDecision -- "Từ chối / Khách hủy" --> AtomicRestore
+
+    StatusPending --> SalesDecision{"[SALES / ADMIN]\nXác nhận hoặc Hủy?"}
+    SalesDecision -- "Xác nhận" --> StatusConfirmed
+    SalesDecision -- "Hủy / Khách tự hủy" --> AtomicRestore
+
+    StatusConfirmed --> ShipOrCancel{"[SALES / ADMIN]\nGiao hàng hay Hủy?"}
+    ShipOrCancel -- "Giao hàng" --> StatusShipping["Chuyển trạng thái SHIPPING"]
+    ShipOrCancel -- "Hủy đơn" --> AtomicRestore
+
+    StatusShipping --> StatusCompleted["Chuyển trạng thái COMPLETED"]
+    StatusCompleted --> EndOk(("Hoàn tất đơn hàng"))
+
+    AtomicRestore["[OrderDAO] Giao dịch hoàn kho nguyên tử:\nUPDATE Orders SET status = CANCELLED WHERE status = :expected\n-> Nếu updated = 1 mới cộng lại stock_quantity (chống cộng đúp)"]
+    AtomicRestore --> EndCancel(("Đơn đã hủy & Hoàn kho"))

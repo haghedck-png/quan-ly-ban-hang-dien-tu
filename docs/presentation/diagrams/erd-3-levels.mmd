@@ -1,0 +1,124 @@
+%% ERD Vật lý / Logic đầy đủ 12 bảng của cơ sở dữ liệu QLBHDTnew (SQL Server)
+%% Đối chiếu chính xác 100% từ database/QLBHDTnew.sql
+
+erDiagram
+    Roles {
+        INT role_id PK "IDENTITY(1,1)"
+        VARCHAR_30 role_name UK "ADMIN|SALES|WAREHOUSE|TECHNICAL|CUSTOMER"
+    }
+
+    Users {
+        INT user_id PK "IDENTITY(1,1)"
+        INT role_id FK "NOT NULL"
+        VARCHAR_50 username UK "NOT NULL"
+        VARCHAR_100 password "BCrypt $2a$12$"
+        NVARCHAR_100 fullname "NOT NULL"
+        VARCHAR_100 email UK "NULL (Filtered Unique Index)"
+        VARCHAR_15 phone "NULL"
+        BIT is_active "DEFAULT 1"
+    }
+
+    Categories {
+        INT category_id PK "IDENTITY(1,1)"
+        INT parent_id FK "NULL (Đệ quy cha-con)"
+        NVARCHAR_100 category_name "NOT NULL"
+    }
+
+    Products {
+        INT product_id PK "IDENTITY(1,1)"
+        INT category_id FK "NOT NULL"
+        NVARCHAR_200 product_name "NOT NULL"
+        NVARCHAR_500 specs "NULL"
+        DECIMAL_12_0 price "CHECK >= 0"
+        INT stock_quantity "DEFAULT 0, CHECK >= 0"
+        BIT is_available "DEFAULT 1"
+    }
+
+    Promotions {
+        INT promo_id PK "IDENTITY(1,1)"
+        VARCHAR_30 code UK "NOT NULL"
+        VARCHAR_10 discount_type "PERCENT|AMOUNT"
+        DECIMAL_12_0 discount_value "CHECK > 0"
+        DATE start_date "NOT NULL"
+        DATE end_date "CHECK >= start_date"
+    }
+
+    Orders {
+        INT order_id PK "IDENTITY(1,1)"
+        INT customer_id FK "Users(user_id)"
+        INT staff_id FK "Users(user_id), NULL"
+        INT promo_id FK "Promotions(promo_id), NULL"
+        VARCHAR_10 order_channel "ONLINE|POS"
+        VARCHAR_20 status "PENDING|PENDING_APPROVAL|CONFIRMED|SHIPPING|COMPLETED|CANCELLED"
+        NVARCHAR_255 shipping_address "NOT NULL"
+        DATETIME created_date "DEFAULT GETDATE()"
+    }
+
+    OrderDetails {
+        INT order_detail_id PK "IDENTITY(1,1)"
+        INT order_id FK "NOT NULL"
+        INT product_id FK "NOT NULL"
+        INT quantity "CHECK > 0"
+        DECIMAL_12_0 unit_price "Chốt giá lúc mua, CHECK >= 0"
+    }
+
+    Reviews {
+        INT review_id PK "IDENTITY(1,1)"
+        INT user_id FK "NOT NULL"
+        INT product_id FK "NOT NULL"
+        INT rating "CHECK BETWEEN 1 AND 5"
+        NVARCHAR_500 comment "NULL"
+        DATETIME created_date "DEFAULT GETDATE()"
+    }
+
+    WarrantyRequests {
+        INT request_id PK "IDENTITY(1,1)"
+        INT order_detail_id FK "NOT NULL"
+        INT user_id FK "Khách gửi"
+        INT tech_staff_id FK "Kỹ thuật xử lý, NULL"
+        VARCHAR_10 request_type "WARRANTY|RETURN"
+        NVARCHAR_500 issue_description "NOT NULL"
+        VARCHAR_20 status "RECEIVED|PROCESSING|DONE|RETURNED|REJECTED"
+        DATETIME created_date "DEFAULT GETDATE()"
+    }
+
+    Suppliers {
+        INT supplier_id PK "IDENTITY(1,1)"
+        NVARCHAR_150 supplier_name "NOT NULL"
+        NVARCHAR_255 contact_info "NULL"
+        DECIMAL_14_0 debt_amount "DEFAULT 0, CHECK >= 0"
+    }
+
+    StockReceipts {
+        INT receipt_id PK "IDENTITY(1,1)"
+        INT supplier_id FK "NOT NULL"
+        INT warehouse_staff_id FK "Users(user_id)"
+        DATE receipt_date "DEFAULT GETDATE()"
+        VARCHAR_20 status "PENDING|RECEIVED|CANCELLED"
+    }
+
+    StockReceiptDetails {
+        INT receipt_detail_id PK "IDENTITY(1,1)"
+        INT receipt_id FK "NOT NULL"
+        INT product_id FK "NOT NULL"
+        INT quantity "CHECK > 0"
+        DECIMAL_12_0 import_price "CHECK >= 0"
+    }
+
+    Roles ||--o{ Users : "phân quyền"
+    Categories ||--o{ Categories : "cha - con"
+    Categories ||--o{ Products : "chứa"
+    Users ||--o{ Orders : "đặt hàng (customer_id)"
+    Users ||--o{ Orders : "xử lý (staff_id)"
+    Promotions ||--o{ Orders : "áp dụng"
+    Orders ||--|{ OrderDetails : "gồm"
+    Products ||--o{ OrderDetails : "được mua"
+    Users ||--o{ Reviews : "đánh giá"
+    Products ||--o{ Reviews : "nhận đánh giá"
+    OrderDetails ||--o{ WarrantyRequests : "yêu cầu bảo hành"
+    Users ||--o{ WarrantyRequests : "gửi yêu cầu"
+    Users ||--o{ WarrantyRequests : "xử lý kỹ thuật"
+    Suppliers ||--o{ StockReceipts : "cung cấp"
+    Users ||--o{ StockReceipts : "nhập kho"
+    StockReceipts ||--|{ StockReceiptDetails : "chi tiết nhập"
+    Products ||--o{ StockReceiptDetails : "được nhập"

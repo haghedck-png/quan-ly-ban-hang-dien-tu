@@ -114,6 +114,28 @@
                     </a>
                 </div>
             </article>
+
+            <article class="module-card">
+                <div>
+                    <div class="module-card-head">
+                        <span class="module-icon" aria-hidden="true">
+                            <svg class="ui-icon" viewBox="0 0 24 24">
+                                <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+                                <path d="m3.3 7 8.7 5 8.7-5"></path>
+                                <path d="M12 22V12"></path>
+                            </svg>
+                        </span>
+                        <span class="mode-badge">Sẵn sàng</span>
+                    </div>
+                    <h2>Quản lý kho</h2>
+                    <p>Cảnh báo hết/sắp hết hàng, nhập kho ghi phiếu (StockReceipts) và điều chỉnh tồn kho an toàn.</p>
+                </div>
+                <div>
+                    <a href="${pageContext.request.contextPath}/staff/warehouse" class="btn btn-primary">
+                        Mở quản lý kho
+                    </a>
+                </div>
+            </article>
         </section>
     </main>
 </div>

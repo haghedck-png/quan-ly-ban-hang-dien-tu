@@ -1,0 +1,73 @@
+%% Sơ đồ Use Case tổng quan hệ thống CoreTech (khớp AuthFilter.java & QLBHDTnew.sql)
+%% 5 vai trò chính thức: CUSTOMER (và Khách vãng lai), SALES, WAREHOUSE, TECHNICAL, ADMIN
+
+flowchart LR
+    Guest["Khách vãng lai"]
+    Customer["CUSTOMER\n(Khách hàng đã đăng nhập)"]
+    Sales["SALES\n(Nhân viên bán hàng)"]
+    Warehouse["WAREHOUSE\n(Nhân viên kho)"]
+    Tech["TECHNICAL\n(Nhân viên kỹ thuật)"]
+    Admin["ADMIN\n(Quản trị viên)"]
+
+    subgraph Storefront["Khu vực Bán hàng Công khai"]
+        UC1(["Xem trang chủ & nổi bật (/home)"])
+        UC2(["Tìm kiếm, lọc danh mục 2 cấp & specs (/products)"])
+        UC3(["Xem chi tiết sản phẩm & đánh giá (/product-detail)"])
+        UC4(["Quản lý giỏ hàng Session (/cart)"])
+        UC5(["Đăng ký / Đăng nhập / Đăng xuất"])
+    end
+
+    subgraph CustomerZone["Khu vực Khách hàng (Yêu cầu đăng nhập)"]
+        UC6(["Đặt hàng & trừ tồn kho nguyên tử (/checkout)"])
+        UC7(["Xem lịch sử & chi tiết đơn hàng (/orders)"])
+        UC8(["Tự hủy đơn PENDING / PENDING_APPROVAL (hoàn kho)"])
+        UC9(["Gửi đánh giá / yêu cầu bảo hành (V2)"])
+    end
+
+    subgraph StaffZone["Khu vực Nhân viên (/staff/* - RBAC)"]
+        UC10(["Xác nhận / Giao hàng / Hoàn tất / Hủy đơn (/staff/sales/orders)"])
+        UC11(["Cảnh báo tồn kho, nhập kho lập StockReceipts & giảm kho (/staff/warehouse)"])
+        UC12(["Tiếp nhận & xử lý WarrantyRequests (/staff/technical - V2)"])
+    end
+
+    subgraph AdminZone["Khu vực Quản trị (/admin/* - Chỉ ADMIN)"]
+        UC13(["CRUD Danh mục cha - con (/admin/categories)"])
+        UC14(["CRUD Sản phẩm & tồn kho (/admin/products)"])
+        UC15(["Quản lý Người dùng, Role & Khóa tài khoản (/admin/users)"])
+        UC16(["Phê duyệt đơn hàng lớn >= 50.000.000 đ (PENDING_APPROVAL)"])
+        UC17(["Xem thống kê doanh thu & quản trị toàn hệ thống"])
+    end
+
+    Guest --> UC1
+    Guest --> UC2
+    Guest --> UC3
+    Guest --> UC4
+    Guest --> UC5
+
+    Customer --> UC1
+    Customer --> UC2
+    Customer --> UC3
+    Customer --> UC4
+    Customer --> UC5
+    Customer --> UC6
+    Customer --> UC7
+    Customer --> UC8
+    Customer -.-> UC9
+
+    Sales --> UC5
+    Sales --> UC10
+
+    Warehouse --> UC5
+    Warehouse --> UC11
+
+    Tech --> UC5
+    Tech -.-> UC12
+
+    Admin --> UC5
+    Admin --> UC10
+    Admin --> UC11
+    Admin --> UC13
+    Admin --> UC14
+    Admin --> UC15
+    Admin --> UC16
+    Admin --> UC17
