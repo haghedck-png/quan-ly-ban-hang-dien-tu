@@ -97,6 +97,27 @@
                     <div class="module-card-head">
                         <span class="module-icon" aria-hidden="true">
                             <svg class="ui-icon" viewBox="0 0 24 24">
+                                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                                <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                            </svg>
+                        </span>
+                        <span class="mode-badge">Sẵn sàng</span>
+                    </div>
+                    <h2>Mã giảm giá &amp; Voucher</h2>
+                    <p>Tạo, chỉnh sửa, lọc hiệu lực mã khuyến mãi (% hoặc VNĐ) áp dụng trực tiếp lúc khách đặt hàng.</p>
+                </div>
+                <div>
+                    <a href="${pageContext.request.contextPath}/admin/promotions" class="btn btn-primary">
+                        Mở quản lý voucher
+                    </a>
+                </div>
+            </article>
+
+            <article class="module-card">
+                <div>
+                    <div class="module-card-head">
+                        <span class="module-icon" aria-hidden="true">
+                            <svg class="ui-icon" viewBox="0 0 24 24">
                                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                                 <polyline points="14 2 14 8 20 8"></polyline>
                                 <line x1="16" y1="13" x2="8" y2="13"></line>

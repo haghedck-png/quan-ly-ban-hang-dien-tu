@@ -2428,3 +2428,112 @@ a.page-link:hover {
         scroll-behavior: auto !important;
     }
 }
+
+
+/* ==========================================================================
+   Khung áp mã giảm giá / Voucher (checkout.jsp & orders.jsp)
+   ========================================================================== */
+.promo-checkout-box {
+    margin: 1rem 0 1.25rem;
+    padding: 1rem;
+    background-color: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+}
+
+.field-optional {
+    font-weight: 400;
+    color: #64748B;
+    font-size: 0.85em;
+}
+
+.promo-input-row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: stretch;
+    flex-wrap: wrap;
+}
+
+.promo-code-input {
+    flex: 1 1 220px;
+    text-transform: uppercase;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+}
+
+.promo-action-btn {
+    white-space: nowrap;
+}
+
+.promo-feedback {
+    margin: 0.5rem 0 0;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.promo-feedback-success {
+    color: #059669;
+}
+
+.promo-feedback-error {
+    color: #DC2626;
+}
+
+.promo-chips-wrap {
+    margin-top: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.promo-chips-label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #475569;
+}
+
+.promo-chips-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.promo-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.7rem;
+    border-radius: 999px;
+    border: 1px dashed #10B981;
+    background-color: #ECFDF5;
+    color: #047857;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.promo-chip:hover,
+.promo-chip.is-selected {
+    background-color: #059669;
+    border-style: solid;
+    border-color: #059669;
+    color: #FFFFFF;
+}
+
+.summary-discount-row {
+    color: #059669;
+}
+
+.summary-discount-val,
+.discount-amount-cell {
+    color: #059669;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.order-subtotal-strike {
+    font-size: 0.78rem;
+    color: #94A3B8;
+    text-decoration: line-through;
+    font-weight: 400;
+}

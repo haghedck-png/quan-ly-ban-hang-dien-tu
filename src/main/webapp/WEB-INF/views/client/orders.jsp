@@ -205,10 +205,26 @@
                             </c:forEach>
                         </tbody>
                         <tfoot>
+                            <c:if test="${selectedOrder.hasDiscount}">
+                                <tr>
+                                    <th scope="row" colspan="3" class="text-right">Tạm tính</th>
+                                    <td class="text-right num-cell">
+                                        <fmt:formatNumber value="${selectedOrder.totalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                    </td>
+                                </tr>
+                                <tr class="discount-summary-row">
+                                    <th scope="row" colspan="3" class="text-right">
+                                        Giảm giá (<c:out value="${selectedOrder.promoCode}" />)
+                                    </th>
+                                    <td class="text-right num-cell discount-amount-cell">
+                                        -<fmt:formatNumber value="${selectedOrder.discountAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                    </td>
+                                </tr>
+                            </c:if>
                             <tr>
-                                <th scope="row" colspan="3" class="text-right">Tổng giá trị sản phẩm</th>
+                                <th scope="row" colspan="3" class="text-right">Tổng thanh toán</th>
                                 <td class="text-right confirm-grand-total">
-                                    <fmt:formatNumber value="${selectedOrder.totalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                    <fmt:formatNumber value="${selectedOrder.finalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
                                 </td>
                             </tr>
                         </tfoot>
@@ -303,7 +319,14 @@
                                             <c:out value="${ord.totalQuantity}" />
                                         </td>
                                         <td class="text-right num-cell order-total-cell">
-                                            <fmt:formatNumber value="${ord.totalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                            <div>
+                                                <fmt:formatNumber value="${ord.finalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                            </div>
+                                            <c:if test="${ord.hasDiscount}">
+                                                <div class="order-subtotal-strike">
+                                                    <fmt:formatNumber value="${ord.totalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                                </div>
+                                            </c:if>
                                         </td>
                                         <td>
                                             <c:choose>

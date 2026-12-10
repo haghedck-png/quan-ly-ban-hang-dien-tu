@@ -106,10 +106,26 @@
                                     </c:forEach>
                                 </tbody>
                                 <tfoot>
+                                    <c:if test="${orderConfirmed.hasDiscount}">
+                                        <tr>
+                                            <th scope="row" colspan="3" class="text-right">Tạm tính</th>
+                                            <td class="text-right num-cell">
+                                                <fmt:formatNumber value="${orderConfirmed.totalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                            </td>
+                                        </tr>
+                                        <tr class="discount-summary-row">
+                                            <th scope="row" colspan="3" class="text-right">
+                                                Giảm giá (<c:out value="${orderConfirmed.promoCode}" />)
+                                            </th>
+                                            <td class="text-right num-cell discount-amount-cell">
+                                                -<fmt:formatNumber value="${orderConfirmed.discountAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                            </td>
+                                        </tr>
+                                    </c:if>
                                     <tr>
-                                        <th scope="row" colspan="3" class="text-right">Tổng cộng</th>
+                                        <th scope="row" colspan="3" class="text-right">Tổng thanh toán</th>
                                         <td class="text-right confirm-grand-total">
-                                            <fmt:formatNumber value="${orderConfirmed.totalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                            <fmt:formatNumber value="${orderConfirmed.finalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
                                         </td>
                                     </tr>
                                 </tfoot>
@@ -233,12 +249,85 @@
                                 <p id="shippingAddressError" class="field-error" role="alert" aria-live="polite"></p>
                             </div>
 
+                            <!-- Khung nhập & áp dụng mã giảm giá / voucher -->
+                            <div class="promo-checkout-box">
+                                <label for="promoCode" class="filter-label">
+                                    Mã giảm giá / Voucher <span class="field-optional">(không bắt buộc)</span>
+                                </label>
+                                <div class="promo-input-row">
+                                    <input id="promoCode"
+                                           type="text"
+                                           name="promoCode"
+                                           class="form-control promo-code-input"
+                                           maxlength="30"
+                                           placeholder="Nhập mã ưu đãi (VD: WELCOME10, GIAM500K)"
+                                           value="<c:out value='${promoCode}' />">
+                                    <button type="submit"
+                                            id="btnApplyPromo"
+                                            name="action"
+                                            value="apply_promo"
+                                            formnovalidate
+                                            class="btn btn-outline-accent promo-action-btn">
+                                        Áp dụng
+                                    </button>
+                                    <c:if test="${not empty appliedPromo or not empty promoCode}">
+                                        <button type="submit"
+                                                name="action"
+                                                value="remove_promo"
+                                                formnovalidate
+                                                class="btn btn-secondary promo-action-btn">
+                                            Bỏ mã
+                                        </button>
+                                    </c:if>
+                                </div>
+
+                                <c:if test="${not empty promoSuccess}">
+                                    <p class="promo-feedback promo-feedback-success" role="status">
+                                        <c:out value="${promoSuccess}" />
+                                    </p>
+                                </c:if>
+                                <c:if test="${not empty promoError}">
+                                    <p class="promo-feedback promo-feedback-error" role="alert">
+                                        <c:out value="${promoError}" />
+                                    </p>
+                                </c:if>
+
+                                <c:if test="${not empty activePromotions}">
+                                    <div class="promo-chips-wrap">
+                                        <span class="promo-chips-label">Mã đang hoạt động:</span>
+                                        <div class="promo-chips-list">
+                                            <c:forEach var="ap" items="${activePromotions}">
+                                                <button type="button"
+                                                        class="promo-chip js-promo-chip ${not empty appliedPromo and appliedPromo.code == ap.code ? 'is-selected' : ''}"
+                                                        data-code="<c:out value='${ap.code}' />">
+                                                    <strong><c:out value="${ap.code}" /></strong>
+                                                    <span>
+                                                        <c:choose>
+                                                            <c:when test="${ap.discountType == 'PERCENT'}">
+                                                                -<fmt:formatNumber value="${ap.discountValue}" type="number" maxFractionDigits="0" />%
+                                                            </c:when>
+                                                            <c:otherwise>
+                                                                -<fmt:formatNumber value="${ap.discountValue}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                                            </c:otherwise>
+                                                        </c:choose>
+                                                    </span>
+                                                </button>
+                                            </c:forEach>
+                                        </div>
+                                    </div>
+                                </c:if>
+                            </div>
+
                             <div class="checkout-method-box">
                                 <strong>Hình thức đặt hàng:</strong> Đặt hàng trực tuyến (ONLINE) &middot; Thanh toán khi nhận hàng (COD).
                             </div>
 
                             <div class="checkout-submit-row">
-                                <button type="submit" class="btn btn-lg btn-primary" <c:if test="${empty cartItems}">disabled</c:if>>
+                                <button type="submit"
+                                        name="action"
+                                        value="place_order"
+                                        class="btn btn-lg btn-primary"
+                                        <c:if test="${empty cartItems}">disabled</c:if>>
                                     Xác nhận đặt hàng
                                 </button>
                                 <a href="${pageContext.request.contextPath}/cart" class="btn btn-lg btn-secondary">
@@ -272,13 +361,27 @@
                         <div class="summary-divider"></div>
 
                         <div class="summary-row">
+                            <span>Tạm tính</span>
+                            <span class="num-cell">
+                                <fmt:formatNumber value="${cartSubtotal}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                            </span>
+                        </div>
+                        <c:if test="${not empty appliedPromo and discountAmount > 0}">
+                            <div class="summary-row summary-discount-row">
+                                <span>Giảm giá (<strong><c:out value="${appliedPromo.code}" /></strong>)</span>
+                                <span class="summary-discount-val">
+                                    -<fmt:formatNumber value="${discountAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                </span>
+                            </div>
+                        </c:if>
+                        <div class="summary-row">
                             <span>Phí vận chuyển</span>
                             <span class="summary-free">Miễn phí</span>
                         </div>
                         <div class="summary-total">
                             <span>Tổng thanh toán</span>
                             <span class="summary-total-price">
-                                <fmt:formatNumber value="${cartSubtotal}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                <fmt:formatNumber value="${not empty cartFinalTotal ? cartFinalTotal : cartSubtotal}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
                             </span>
                         </div>
 
@@ -332,10 +435,32 @@
                         });
 
                         form.addEventListener('submit', function (event) {
+                            var submitter = event.submitter;
+                            if (submitter && (submitter.value === 'apply_promo' || submitter.value === 'remove_promo')) {
+                                return;
+                            }
                             if (!validateAddress()) {
                                 event.preventDefault();
                                 addressInput.focus();
                             }
+                        });
+
+                        var promoInput = document.getElementById('promoCode');
+                        var applyBtn = document.getElementById('btnApplyPromo');
+                        if (promoInput) {
+                            promoInput.addEventListener('input', function () {
+                                promoInput.value = promoInput.value.toUpperCase();
+                            });
+                        }
+                        var chips = document.querySelectorAll('.js-promo-chip');
+                        chips.forEach(function (chip) {
+                            chip.addEventListener('click', function () {
+                                if (!promoInput || !applyBtn) {
+                                    return;
+                                }
+                                promoInput.value = chip.getAttribute('data-code') || '';
+                                applyBtn.click();
+                            });
                         });
                     })();
                 </script>

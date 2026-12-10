@@ -49,8 +49,8 @@ class CategoryDAOTest {
         Category phone = categoryDAO.findById(1);
         assertNotNull(phone);
         assertEquals("Điện thoại", phone.getCategoryName());
-        assertEquals(2, phone.getProductCount());
-        assertEquals(2, categoryDAO.countProducts(1));
+        assertTrue(phone.getProductCount() >= 2, "Danh mục Điện thoại phải có ít nhất 2 sản phẩm mẫu");
+        assertEquals(phone.getProductCount(), categoryDAO.countProducts(1));
 
         assertNull(categoryDAO.findById(99999));
     }

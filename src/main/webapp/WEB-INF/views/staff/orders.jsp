@@ -341,10 +341,26 @@
                             </c:forEach>
                             </tbody>
                             <tfoot>
+                            <c:if test="${selectedOrder.hasDiscount}">
+                                <tr>
+                                    <th scope="row" colspan="4" class="col-actions">Tạm tính</th>
+                                    <td class="col-actions price-cell">
+                                        <fmt:formatNumber value="${selectedOrder.totalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <th scope="row" colspan="4" class="col-actions">
+                                        Giảm giá (<c:out value="${selectedOrder.promoCode}" />)
+                                    </th>
+                                    <td class="col-actions price-cell order-discount-text">
+                                        -<fmt:formatNumber value="${selectedOrder.discountAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                    </td>
+                                </tr>
+                            </c:if>
                             <tr>
-                                <th scope="row" colspan="4" class="col-actions">Tổng giá trị đơn hàng</th>
+                                <th scope="row" colspan="4" class="col-actions">Tổng thanh toán</th>
                                 <td class="col-actions order-grand-total">
-                                    <fmt:formatNumber value="${selectedOrder.totalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                    <fmt:formatNumber value="${selectedOrder.finalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
                                 </td>
                             </tr>
                             </tfoot>
@@ -557,7 +573,15 @@
                                         <span class="count-pill has-items"><c:out value="${ord.totalQuantity}" /></span>
                                     </td>
                                     <td class="price-cell order-money-emerald">
-                                        <fmt:formatNumber value="${ord.totalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                        <div>
+                                            <fmt:formatNumber value="${ord.finalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                        </div>
+                                        <c:if test="${ord.hasDiscount}">
+                                            <div class="order-subtotal-strike-dark">
+                                                <fmt:formatNumber value="${ord.totalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                                &middot; <c:out value="${ord.promoCode}" />
+                                            </div>
+                                        </c:if>
                                     </td>
                                     <td>
                                         <div class="status-stack">

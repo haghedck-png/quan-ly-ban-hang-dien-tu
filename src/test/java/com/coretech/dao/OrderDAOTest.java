@@ -384,4 +384,49 @@ class OrderDAOTest {
             em.close();
         }
     }
+
+    @Test
+    void placeOrderCoVoucherHopLeVaHetHan_luuPromoIdTinhDungGiamGiaVaRollbackKhiLoi() {
+        Product p9Before = productDAO.findById(9);
+        assertNotNull(p9Before);
+        int origStock9 = p9Before.getStockQuantity();
+        int createdOrderId = -1;
+        int zeroFloorOrderId = -1;
+
+        try {
+            // 1. Mã không tồn tại & mã đã hết hạn (TET2026) -> ném OrderBusinessException và KHÔNG trừ tồn kho
+            assertThrows(OrderDAO.OrderBusinessException.class,
+                    () -> orderDAO.placeOrder(5, "12 Nguyễn Huệ, TP.HCM", Map.of(9, 1), "MA_KHONG_TON_TAI"));
+            assertThrows(OrderDAO.OrderBusinessException.class,
+                    () -> orderDAO.placeOrder(5, "12 Nguyễn Huệ, TP.HCM", Map.of(9, 1), "TET2026"));
+            assertEquals(origStock9, productDAO.findById(9).getStockQuantity(),
+                    "Rollback khi mã voucher sai/hết hạn không được trừ tồn kho");
+
+            // 2. Mã WELCOME10 (10%) trên 2 x 400.000 = 800.000 -> giảm 80.000, tổng cuối = 720.000
+            createdOrderId = orderDAO.placeOrder(5, "12 Nguyễn Huệ, TP.HCM", Map.of(9, 2), "welcome10");
+            assertTrue(createdOrderId > 0);
+            Order saved = orderDAO.findByIdAndUserId(createdOrderId, 5);
+            assertNotNull(saved);
+            assertEquals(1, saved.getPromoId());
+            assertEquals("WELCOME10", saved.getPromoCode());
+            assertEquals(0, new BigDecimal("800000").compareTo(saved.getTotalAmount()));
+            assertEquals(0, new BigDecimal("80000").compareTo(saved.getDiscountAmount()));
+            assertEquals(0, new BigDecimal("720000").compareTo(saved.getFinalAmount()));
+            assertEquals(origStock9 - 2, productDAO.findById(9).getStockQuantity());
+
+            // 3. Mã GIAM500K (500.000 đ) trên 1 x 400.000 = 400.000 -> giảm tối đa 400.000, tổng cuối = 0 (không âm)
+            zeroFloorOrderId = orderDAO.placeOrder(5, "12 Nguyễn Huệ, TP.HCM", Map.of(9, 1), "GIAM500K");
+            assertTrue(zeroFloorOrderId > 0);
+            Order zeroOrder = orderDAO.findByIdAndUserId(zeroFloorOrderId, 5);
+            assertNotNull(zeroOrder);
+            assertEquals(2, zeroOrder.getPromoId());
+            assertEquals("GIAM500K", zeroOrder.getPromoCode());
+            assertEquals(0, new BigDecimal("400000").compareTo(zeroOrder.getDiscountAmount()));
+            assertEquals(0, BigDecimal.ZERO.compareTo(zeroOrder.getFinalAmount()));
+        } finally {
+            cleanupTempOrder(createdOrderId);
+            cleanupTempOrder(zeroFloorOrderId);
+            restoreStock(9, origStock9);
+        }
+    }
 }

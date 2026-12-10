@@ -80,6 +80,18 @@ public class Order implements Serializable {
     @Transient
     private String promoCode;
 
+    @Transient
+    private String promoDiscountType;
+
+    @Transient
+    private BigDecimal promoDiscountValue;
+
+    @Transient
+    private BigDecimal discountAmount = BigDecimal.ZERO;
+
+    @Transient
+    private BigDecimal finalAmount;
+
     // Thông tin khách hàng & nhân viên xử lý nạp sẵn cho khu vực Sales/Admin
     @Transient
     private String customerName;
@@ -239,6 +251,50 @@ public class Order implements Serializable {
 
     public void setPromoCode(String promoCode) {
         this.promoCode = promoCode;
+    }
+
+    public String getPromoDiscountType() {
+        return promoDiscountType;
+    }
+
+    public void setPromoDiscountType(String promoDiscountType) {
+        this.promoDiscountType = promoDiscountType;
+    }
+
+    public BigDecimal getPromoDiscountValue() {
+        return promoDiscountValue;
+    }
+
+    public void setPromoDiscountValue(BigDecimal promoDiscountValue) {
+        this.promoDiscountValue = promoDiscountValue;
+    }
+
+    public BigDecimal getDiscountAmount() {
+        return discountAmount;
+    }
+
+    public void setDiscountAmount(BigDecimal discountAmount) {
+        this.discountAmount = (discountAmount != null && discountAmount.compareTo(BigDecimal.ZERO) > 0)
+                ? discountAmount
+                : BigDecimal.ZERO;
+    }
+
+    public BigDecimal getFinalAmount() {
+        if (finalAmount != null) {
+            return finalAmount;
+        }
+        BigDecimal base = (totalAmount != null) ? totalAmount : BigDecimal.ZERO;
+        BigDecimal disc = (discountAmount != null) ? discountAmount : BigDecimal.ZERO;
+        BigDecimal computed = base.subtract(disc);
+        return computed.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : computed;
+    }
+
+    public void setFinalAmount(BigDecimal finalAmount) {
+        this.finalAmount = finalAmount;
+    }
+
+    public boolean isHasDiscount() {
+        return discountAmount != null && discountAmount.compareTo(BigDecimal.ZERO) > 0;
     }
 
     public String getCustomerName() {

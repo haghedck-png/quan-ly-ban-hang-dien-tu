@@ -62,7 +62,7 @@ class AuthFilterTest {
 
     @Test
     void hasAccess_khuVucAdmin_chiChoPhepAdmin() {
-        for (String path : new String[]{"/admin", "/admin/dashboard", "/admin/users"}) {
+        for (String path : new String[]{"/admin", "/admin/dashboard", "/admin/users", "/admin/promotions"}) {
             assertTrue(AuthFilter.hasAccess(path, "ADMIN"));
 
             assertFalse(AuthFilter.hasAccess(path, "SALES"));

@@ -2,7 +2,9 @@ package com.coretech.controller;
 
 import com.coretech.dao.OrderDAO;
 import com.coretech.dao.ProductDAO;
+import com.coretech.dao.PromotionDAO;
 import com.coretech.entity.Order;
+import com.coretech.entity.Promotion;
 import com.coretech.entity.User;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -13,15 +15,20 @@ import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-// Controller đặt hàng (/checkout): bắt buộc đăng nhập, luôn lấy giá thật từ DB, giao dịch nguyên tử và chống IDOR
+// Controller đặt hàng (/checkout): bắt buộc đăng nhập, luôn lấy giá & xác thực voucher từ DB, giao dịch nguyên tử và chống IDOR
 @WebServlet("/checkout")
 public class CheckoutServlet extends HttpServlet {
+
+    public static final String SESSION_PROMO_CODE_KEY = "checkoutPromoCode";
 
     private static final String CHECKOUT_VIEW = "/WEB-INF/views/client/checkout.jsp";
     private static final int MIN_ADDRESS_LENGTH = 5;
@@ -31,14 +38,22 @@ public class CheckoutServlet extends HttpServlet {
 
     private final ProductDAO productDAO;
     private final OrderDAO orderDAO;
+    private final PromotionDAO promotionDAO;
 
     public CheckoutServlet() {
-        this(new ProductDAO(), new OrderDAO());
+        this(new ProductDAO(), new OrderDAO(), new PromotionDAO());
     }
 
+    // Giữ nguyên constructor 2 tham số để 100% unit test cũ không bị gãy
     public CheckoutServlet(ProductDAO productDAO, OrderDAO orderDAO) {
+        this(productDAO, orderDAO, null);
+    }
+
+    // Constructor đầy đủ phục vụ unit test áp mã giảm giá với stub PromotionDAO
+    public CheckoutServlet(ProductDAO productDAO, OrderDAO orderDAO, PromotionDAO promotionDAO) {
         this.productDAO = productDAO;
         this.orderDAO = orderDAO;
+        this.promotionDAO = promotionDAO;
     }
 
     @Override
@@ -63,6 +78,11 @@ public class CheckoutServlet extends HttpServlet {
             return;
         }
 
+        String promoCodeParam = normalizePromoCodeParam(request.getParameter("promoCode"));
+        String activePromoCode = !promoCodeParam.isEmpty()
+                ? promoCodeParam
+                : getSessionPromoCode(session);
+
         try {
             CartServlet.CartHydrationResult hydrated = CartServlet.hydrateCartFromDatabase(sessionCart, productDAO);
             if (hydrated.modified) {
@@ -74,10 +94,11 @@ public class CheckoutServlet extends HttpServlet {
                 response.sendRedirect(request.getContextPath() + "/cart?error=empty");
                 return;
             }
-            populateCheckoutAttributes(request, hydrated, "");
+            PromoResolution promoRes = resolvePromotionForPreview(activePromoCode, session, !promoCodeParam.isEmpty());
+            populateCheckoutAttributes(request, hydrated, "", activePromoCode, promoRes);
         } catch (RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Loi CSDL tai CheckoutServlet (doGet)", e);
-            populateFallbackAttributes(request, "",
+            populateFallbackAttributes(request, "", activePromoCode,
                     "Hệ thống đang bận hoặc có lỗi dữ liệu khi tải trang đặt hàng, vui lòng thử lại sau.");
         }
 
@@ -100,32 +121,103 @@ public class CheckoutServlet extends HttpServlet {
             return;
         }
 
-        // Chỉ đọc địa chỉ giao hàng từ form; tuyệt đối không tin giá, tổng tiền, userId hay status từ client
+        String action = trimParam(request.getParameter("action"));
         String rawAddress = request.getParameter("shippingAddress");
         String trimmedAddress = (rawAddress != null) ? rawAddress.trim() : "";
 
+        // 1. Thao tác áp mã giảm giá (preview tính tiền phía server, giữ nguyên địa chỉ đã nhập)
+        if ("apply_promo".equals(action)) {
+            handleApplyPromo(request, response, session, sessionCart, trimmedAddress);
+            return;
+        }
+
+        // 2. Thao tác gỡ mã giảm giá đang áp dụng
+        if ("remove_promo".equals(action)) {
+            if (session != null) {
+                session.removeAttribute(SESSION_PROMO_CODE_KEY);
+            }
+            forwardWithPromoFeedback(request, response, session, sessionCart, trimmedAddress,
+                    "", PromoResolution.empty(), "Đã gỡ mã giảm giá.", null);
+            return;
+        }
+
+        // 3. Thao tác đặt hàng chính thức: chỉ đọc địa chỉ + mã voucher; tuyệt đối không tin giá/số tiền giảm từ client
+        String promoCodeParam = normalizePromoCodeParam(request.getParameter("promoCode"));
+        String effectivePromoCode = !promoCodeParam.isEmpty()
+                ? promoCodeParam
+                : getSessionPromoCode(session);
+
         String validationError = validateShippingAddress(trimmedAddress);
         if (validationError != null) {
-            forwardWithError(request, response, session, sessionCart, trimmedAddress, validationError);
+            forwardWithError(request, response, session, sessionCart, trimmedAddress, effectivePromoCode, validationError);
             return;
         }
 
         try {
-            int orderId = orderDAO.placeOrder(currentUser.getUserId(), trimmedAddress, sessionCart);
+            int orderId;
+            if (effectivePromoCode.isEmpty()) {
+                // Giữ gọi overload 3 tham số khi không có mã để tương thích 100% unit test cũ
+                orderId = orderDAO.placeOrder(currentUser.getUserId(), trimmedAddress, sessionCart);
+            } else {
+                orderId = orderDAO.placeOrder(currentUser.getUserId(), trimmedAddress, sessionCart, effectivePromoCode);
+            }
+
             if (orderId <= 0) {
-                forwardWithError(request, response, session, sessionCart, trimmedAddress,
+                forwardWithError(request, response, session, sessionCart, trimmedAddress, effectivePromoCode,
                         "Không thể tạo đơn hàng lúc này, vui lòng thử lại.");
                 return;
             }
 
             CartServlet.clearCartSession(session);
+            if (session != null) {
+                session.removeAttribute(SESSION_PROMO_CODE_KEY);
+            }
             response.sendRedirect(request.getContextPath() + "/checkout?success=1&orderId=" + orderId);
         } catch (OrderDAO.OrderBusinessException e) {
-            forwardWithError(request, response, session, sessionCart, trimmedAddress, e.getMessage());
+            forwardWithError(request, response, session, sessionCart, trimmedAddress, effectivePromoCode, e.getMessage());
         } catch (RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Loi CSDL tai CheckoutServlet (doPost)", e);
-            forwardWithError(request, response, session, sessionCart, trimmedAddress,
+            forwardWithError(request, response, session, sessionCart, trimmedAddress, effectivePromoCode,
                     "Hệ thống đang bận hoặc có lỗi dữ liệu khi tạo đơn hàng, vui lòng thử lại sau.");
+        }
+    }
+
+    private void handleApplyPromo(HttpServletRequest request,
+                                  HttpServletResponse response,
+                                  HttpSession session,
+                                  Map<Integer, Integer> sessionCart,
+                                  String trimmedAddress) throws ServletException, IOException {
+        String code = normalizePromoCodeParam(request.getParameter("promoCode"));
+        if (code.isEmpty()) {
+            if (session != null) {
+                session.removeAttribute(SESSION_PROMO_CODE_KEY);
+            }
+            forwardWithPromoFeedback(request, response, session, sessionCart, trimmedAddress,
+                    "", PromoResolution.empty(), null, "Vui lòng nhập mã giảm giá trước khi áp dụng.");
+            return;
+        }
+
+        try {
+            PromoResolution res = resolvePromotionForPreview(code, session, true);
+            if (res.appliedPromo != null) {
+                if (session != null) {
+                    session.setAttribute(SESSION_PROMO_CODE_KEY, res.appliedPromo.getCode());
+                }
+                forwardWithPromoFeedback(request, response, session, sessionCart, trimmedAddress,
+                        res.appliedPromo.getCode(), res,
+                        "Đã áp dụng mã giảm giá \"" + res.appliedPromo.getCode() + "\" thành công.", null);
+            } else {
+                if (session != null) {
+                    session.removeAttribute(SESSION_PROMO_CODE_KEY);
+                }
+                forwardWithPromoFeedback(request, response, session, sessionCart, trimmedAddress,
+                        code, res, null, res.errorMessage);
+            }
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Loi CSDL tai CheckoutServlet (apply_promo)", e);
+            forwardWithPromoFeedback(request, response, session, sessionCart, trimmedAddress,
+                    code, PromoResolution.empty(), null,
+                    "Không thể kiểm tra mã giảm giá lúc này, vui lòng thử lại sau.");
         }
     }
 
@@ -151,10 +243,39 @@ public class CheckoutServlet extends HttpServlet {
             request.getRequestDispatcher(CHECKOUT_VIEW).forward(request, response);
         } catch (RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Loi CSDL tai CheckoutServlet (confirmation)", e);
-            populateFallbackAttributes(request, "",
+            populateFallbackAttributes(request, "", "",
                     "Không thể tải thông tin xác nhận đơn hàng lúc này, vui lòng thử lại sau.");
             request.getRequestDispatcher(CHECKOUT_VIEW).forward(request, response);
         }
+    }
+
+    private void forwardWithPromoFeedback(HttpServletRequest request,
+                                          HttpServletResponse response,
+                                          HttpSession session,
+                                          Map<Integer, Integer> sessionCart,
+                                          String shippingAddress,
+                                          String promoCodeInput,
+                                          PromoResolution promoRes,
+                                          String promoSuccess,
+                                          String promoError) throws ServletException, IOException {
+        try {
+            CartServlet.CartHydrationResult hydrated = CartServlet.hydrateCartFromDatabase(sessionCart, productDAO);
+            if (hydrated.modified) {
+                CartServlet.syncCartSession(session, hydrated.cleanedCart);
+            }
+            populateCheckoutAttributes(request, hydrated, shippingAddress, promoCodeInput, promoRes);
+        } catch (RuntimeException ex) {
+            LOGGER.log(Level.WARNING, "Khong the tai lai tom tat gio hang khi ap ma voucher", ex);
+            populateFallbackAttributes(request, shippingAddress, promoCodeInput,
+                    "Hệ thống đang bận khi cập nhật giỏ hàng, vui lòng thử lại.");
+        }
+        if (promoSuccess != null) {
+            request.setAttribute("promoSuccess", promoSuccess);
+        }
+        if (promoError != null) {
+            request.setAttribute("promoError", promoError);
+        }
+        request.getRequestDispatcher(CHECKOUT_VIEW).forward(request, response);
     }
 
     private void forwardWithError(HttpServletRequest request,
@@ -162,42 +283,123 @@ public class CheckoutServlet extends HttpServlet {
                                   HttpSession session,
                                   Map<Integer, Integer> sessionCart,
                                   String shippingAddress,
+                                  String promoCodeInput,
                                   String errorMessage) throws ServletException, IOException {
         try {
             CartServlet.CartHydrationResult hydrated = CartServlet.hydrateCartFromDatabase(sessionCart, productDAO);
             if (hydrated.modified) {
                 CartServlet.syncCartSession(session, hydrated.cleanedCart);
             }
-            populateCheckoutAttributes(request, hydrated, shippingAddress);
+            PromoResolution promoRes = resolvePromotionForPreview(promoCodeInput, session, false);
+            populateCheckoutAttributes(request, hydrated, shippingAddress, promoCodeInput, promoRes);
         } catch (RuntimeException ex) {
             LOGGER.log(Level.WARNING, "Khong the tai lai tom tat gio hang sau loi checkout", ex);
-            populateFallbackAttributes(request, shippingAddress, errorMessage);
+            populateFallbackAttributes(request, shippingAddress, promoCodeInput, errorMessage);
         }
         request.setAttribute("error", errorMessage);
         request.getRequestDispatcher(CHECKOUT_VIEW).forward(request, response);
     }
 
+    private PromoResolution resolvePromotionForPreview(String code, HttpSession session, boolean explicitRequest) {
+        if (code == null || code.isEmpty() || promotionDAO == null) {
+            return PromoResolution.empty();
+        }
+        Promotion promo = promotionDAO.findByCode(code);
+        if (promo == null) {
+            if (!explicitRequest && session != null) {
+                session.removeAttribute(SESSION_PROMO_CODE_KEY);
+            }
+            return PromoResolution.error("Mã giảm giá \"" + code + "\" không tồn tại.");
+        }
+        LocalDate today = LocalDate.now();
+        if (promo.getStartDate() != null && today.isBefore(promo.getStartDate())) {
+            if (!explicitRequest && session != null) {
+                session.removeAttribute(SESSION_PROMO_CODE_KEY);
+            }
+            return PromoResolution.error("Mã giảm giá \"" + promo.getCode() + "\" chưa đến thời gian áp dụng.");
+        }
+        if (promo.getEndDate() != null && today.isAfter(promo.getEndDate())) {
+            if (!explicitRequest && session != null) {
+                session.removeAttribute(SESSION_PROMO_CODE_KEY);
+            }
+            return PromoResolution.error("Mã giảm giá \"" + promo.getCode() + "\" đã hết hạn sử dụng.");
+        }
+        return PromoResolution.valid(promo);
+    }
+
     private void populateCheckoutAttributes(HttpServletRequest request,
                                             CartServlet.CartHydrationResult hydrated,
-                                            String shippingAddress) {
+                                            String shippingAddress,
+                                            String promoCodeInput,
+                                            PromoResolution promoRes) {
+        BigDecimal subtotal = hydrated.subtotal != null ? hydrated.subtotal : BigDecimal.ZERO;
+        Promotion applied = (promoRes != null) ? promoRes.appliedPromo : null;
+        BigDecimal discountAmount = (applied != null) ? applied.calculateDiscount(subtotal) : BigDecimal.ZERO;
+        BigDecimal finalTotal = (applied != null) ? applied.calculateFinalAmount(subtotal) : subtotal;
+
         request.setAttribute("cartItems", hydrated.items);
         request.setAttribute("cartWarnings", hydrated.warnings);
-        request.setAttribute("cartSubtotal", hydrated.subtotal);
+        request.setAttribute("cartSubtotal", subtotal);
+        request.setAttribute("discountAmount", discountAmount);
+        request.setAttribute("cartFinalTotal", finalTotal);
         request.setAttribute("cartTotalItems", hydrated.totalItems);
-        request.setAttribute("requiresApproval", hydrated.subtotal.compareTo(Order.APPROVAL_THRESHOLD) >= 0);
+        request.setAttribute("requiresApproval", finalTotal.compareTo(Order.APPROVAL_THRESHOLD) >= 0);
         request.setAttribute("shippingAddress", shippingAddress);
+        request.setAttribute("promoCode", applied != null ? applied.getCode() : promoCodeInput);
+        request.setAttribute("appliedPromo", applied);
+        if (promoRes != null && promoRes.errorMessage != null && request.getAttribute("promoError") == null) {
+            request.setAttribute("promoError", promoRes.errorMessage);
+        }
+        request.setAttribute("activePromotions", loadActivePromotionsSafe());
     }
 
     private void populateFallbackAttributes(HttpServletRequest request,
                                             String shippingAddress,
+                                            String promoCodeInput,
                                             String errorMessage) {
         request.setAttribute("cartItems", Collections.emptyList());
         request.setAttribute("cartWarnings", Collections.emptyList());
         request.setAttribute("cartSubtotal", BigDecimal.ZERO);
+        request.setAttribute("discountAmount", BigDecimal.ZERO);
+        request.setAttribute("cartFinalTotal", BigDecimal.ZERO);
         request.setAttribute("cartTotalItems", 0);
         request.setAttribute("requiresApproval", false);
         request.setAttribute("shippingAddress", shippingAddress);
+        request.setAttribute("promoCode", promoCodeInput);
+        request.setAttribute("appliedPromo", null);
+        request.setAttribute("activePromotions", Collections.emptyList());
         request.setAttribute("error", errorMessage);
+    }
+
+    private List<Promotion> loadActivePromotionsSafe() {
+        if (promotionDAO == null) {
+            return Collections.emptyList();
+        }
+        try {
+            List<Promotion> active = promotionDAO.findActivePromotions();
+            return active != null ? active : Collections.emptyList();
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.WARNING, "Khong the tai danh sach voucher goi y", e);
+            return Collections.emptyList();
+        }
+    }
+
+    private String getSessionPromoCode(HttpSession session) {
+        if (session == null) {
+            return "";
+        }
+        Object stored = session.getAttribute(SESSION_PROMO_CODE_KEY);
+        return (stored instanceof String s) ? normalizePromoCodeParam(s) : "";
+    }
+
+    private String normalizePromoCodeParam(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String trimmed = raw.trim().toUpperCase(Locale.ROOT);
+        return trimmed.length() > PromotionDAO.MAX_CODE_LENGTH
+                ? trimmed.substring(0, PromotionDAO.MAX_CODE_LENGTH)
+                : trimmed;
     }
 
     private String validateShippingAddress(String trimmedAddress) {
@@ -222,6 +424,32 @@ public class CheckoutServlet extends HttpServlet {
             return val > 0 ? val : null;
         } catch (NumberFormatException e) {
             return null;
+        }
+    }
+
+    private String trimParam(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private static final class PromoResolution {
+        final Promotion appliedPromo;
+        final String errorMessage;
+
+        private PromoResolution(Promotion appliedPromo, String errorMessage) {
+            this.appliedPromo = appliedPromo;
+            this.errorMessage = errorMessage;
+        }
+
+        static PromoResolution empty() {
+            return new PromoResolution(null, null);
+        }
+
+        static PromoResolution valid(Promotion promo) {
+            return new PromoResolution(promo, null);
+        }
+
+        static PromoResolution error(String msg) {
+            return new PromoResolution(null, msg);
         }
     }
 }

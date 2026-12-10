@@ -3,6 +3,7 @@ package com.coretech.dao;
 import com.coretech.entity.Order;
 import com.coretech.entity.OrderDetail;
 import com.coretech.entity.Product;
+import com.coretech.entity.Promotion;
 import com.coretech.util.JPAUtil;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityTransaction;
@@ -10,6 +11,7 @@ import jakarta.persistence.Query;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -37,7 +39,8 @@ public class OrderDAO {
             "SELECT o.order_id, o.customer_id, o.staff_id, o.promo_id, o.order_channel, "
           + "       o.status, o.shipping_address, o.created_date, pr.code AS promo_code, "
           + "       ISNULL((SELECT SUM(od.quantity * od.unit_price) FROM OrderDetails od WHERE od.order_id = o.order_id), 0) AS total_amount, "
-          + "       ISNULL((SELECT SUM(od.quantity) FROM OrderDetails od WHERE od.order_id = o.order_id), 0) AS total_quantity "
+          + "       ISNULL((SELECT SUM(od.quantity) FROM OrderDetails od WHERE od.order_id = o.order_id), 0) AS total_quantity, "
+          + "       pr.discount_type AS promo_discount_type, pr.discount_value AS promo_discount_value "
           + "FROM Orders o "
           + "LEFT JOIN Promotions pr ON o.promo_id = pr.promo_id ";
 
@@ -46,6 +49,7 @@ public class OrderDAO {
           + "       o.status, o.shipping_address, o.created_date, pr.code AS promo_code, "
           + "       ISNULL((SELECT SUM(od.quantity * od.unit_price) FROM OrderDetails od WHERE od.order_id = o.order_id), 0) AS total_amount, "
           + "       ISNULL((SELECT SUM(od.quantity) FROM OrderDetails od WHERE od.order_id = o.order_id), 0) AS total_quantity, "
+          + "       pr.discount_type AS promo_discount_type, pr.discount_value AS promo_discount_value, "
           + "       cu.fullname AS customer_name, cu.username AS customer_username, cu.phone AS customer_phone, "
           + "       st.fullname AS staff_name "
           + "FROM Orders o "
@@ -71,8 +75,13 @@ public class OrderDAO {
         }
     }
 
-    // Đặt hàng nguyên tử trong 1 EntityTransaction: lấy giá thật từ DB, trừ tồn kho có điều kiện, lưu Orders + OrderDetails
+    // Đặt hàng nguyên tử trong 1 EntityTransaction (không áp mã khuyến mãi — giữ tương thích chữ ký cũ)
     public int placeOrder(int userId, String shippingAddress, Map<Integer, Integer> productQuantities) {
+        return placeOrder(userId, shippingAddress, productQuantities, null);
+    }
+
+    // Đặt hàng nguyên tử trong 1 EntityTransaction: lấy giá thật từ DB, xác thực mã giảm giá (nếu có), trừ tồn kho có điều kiện, lưu Orders + OrderDetails
+    public int placeOrder(int userId, String shippingAddress, Map<Integer, Integer> productQuantities, String promoCode) {
         if (userId <= 0) {
             throw new OrderBusinessException("Tài khoản đặt hàng không hợp lệ.");
         }
@@ -152,15 +161,44 @@ public class OrderDAO {
                 detailsToPersist.add(detail);
             }
 
-            // Đơn từ 50.000.000 đ trở lên tự động chuyển PENDING_APPROVAL chờ Admin duyệt
-            String initialStatus = (totalAmount.compareTo(Order.APPROVAL_THRESHOLD) >= 0)
+            // Xác thực lại mã giảm giá trực tiếp trong cùng EntityTransaction (tuyệt đối không tin số tiền giảm từ client)
+            Integer appliedPromoId = null;
+            BigDecimal finalPayableAmount = totalAmount;
+            String normalizedPromoCode = (promoCode != null) ? promoCode.trim().toUpperCase(Locale.ROOT) : "";
+            if (!normalizedPromoCode.isEmpty()) {
+                List<Promotion> promos = em.createQuery(
+                                "SELECT p FROM Promotion p WHERE UPPER(p.code) = :code",
+                                Promotion.class)
+                        .setParameter("code", normalizedPromoCode)
+                        .setMaxResults(1)
+                        .getResultList();
+                if (promos.isEmpty()) {
+                    throw new OrderBusinessException(
+                            "Mã giảm giá \"" + normalizedPromoCode + "\" không tồn tại.");
+                }
+                Promotion promo = promos.get(0);
+                LocalDate today = LocalDate.now();
+                if (promo.getStartDate() != null && today.isBefore(promo.getStartDate())) {
+                    throw new OrderBusinessException(
+                            "Mã giảm giá \"" + promo.getCode() + "\" chưa đến thời gian áp dụng.");
+                }
+                if (promo.getEndDate() != null && today.isAfter(promo.getEndDate())) {
+                    throw new OrderBusinessException(
+                            "Mã giảm giá \"" + promo.getCode() + "\" đã hết hạn sử dụng.");
+                }
+                appliedPromoId = promo.getPromoId();
+                finalPayableAmount = promo.calculateFinalAmount(totalAmount);
+            }
+
+            // Đơn có tổng thanh toán cuối từ 50.000.000 đ trở lên tự động chuyển PENDING_APPROVAL chờ Admin duyệt
+            String initialStatus = (finalPayableAmount.compareTo(Order.APPROVAL_THRESHOLD) >= 0)
                     ? Order.STATUS_PENDING_APPROVAL
                     : Order.STATUS_PENDING;
 
             Order order = new Order();
             order.setCustomerId(userId);
             order.setStaffId(null);
-            order.setPromoId(null);
+            order.setPromoId(appliedPromoId);
             order.setOrderChannel(Order.CHANNEL_ONLINE);
             order.setStatus(initialStatus);
             order.setShippingAddress(trimmedAddress);
@@ -620,17 +658,26 @@ public class OrderDAO {
         order.setShippingAddress((String) row[6]);
         order.setCreatedDate(toLocalDateTime(row[7]));
         order.setPromoCode((String) row[8]);
-        order.setTotalAmount(toBigDecimal(row[9]));
+        BigDecimal subtotal = toBigDecimal(row[9]);
+        order.setTotalAmount(subtotal);
         order.setTotalQuantity(row[10] instanceof Number ? ((Number) row[10]).intValue() : 0);
+
+        String promoType = (String) row[11];
+        BigDecimal promoValue = (row[12] != null) ? toBigDecimal(row[12]) : null;
+        order.setPromoDiscountType(promoType);
+        order.setPromoDiscountValue(promoValue);
+        BigDecimal discount = Promotion.calculateDiscount(promoType, promoValue, subtotal);
+        order.setDiscountAmount(discount);
+        order.setFinalAmount(Promotion.calculateFinalAmount(promoType, promoValue, subtotal));
         return order;
     }
 
     private Order mapStaffOrderSummaryRow(Object[] row) {
         Order order = mapOrderSummaryRow(row);
-        order.setCustomerName((String) row[11]);
-        order.setCustomerUsername((String) row[12]);
-        order.setCustomerPhone((String) row[13]);
-        order.setStaffName((String) row[14]);
+        order.setCustomerName((String) row[13]);
+        order.setCustomerUsername((String) row[14]);
+        order.setCustomerPhone((String) row[15]);
+        order.setStaffName((String) row[16]);
         return order;
     }
 

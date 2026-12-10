@@ -2,8 +2,10 @@ package com.coretech.controller;
 
 import com.coretech.dao.OrderDAO;
 import com.coretech.dao.ProductDAO;
+import com.coretech.dao.PromotionDAO;
 import com.coretech.entity.Order;
 import com.coretech.entity.Product;
+import com.coretech.entity.Promotion;
 import com.coretech.entity.User;
 import jakarta.persistence.PersistenceException;
 import jakarta.servlet.RequestDispatcher;
@@ -14,9 +16,12 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -178,6 +183,73 @@ class CheckoutServletTest {
         assertTrue(hDb.reqAttrs.get("error").toString().contains("Hệ thống đang bận"));
     }
 
+    @Test
+    void doPost_apMaVoucherHopLeVaHetHanVaDatHangTruyenPromoCode() throws Exception {
+        StubProductDAO pDao = new StubProductDAO();
+        pDao.byId.put(9, new Product(9, 4, "Chuột Logitech G102", "8000 DPI", new BigDecimal("400000"), 50, true));
+        StubOrderDAO oDao = new StubOrderDAO();
+        oDao.nextOrderId = 202;
+
+        LocalDate today = LocalDate.now();
+        StubPromotionDAO promoDao = new StubPromotionDAO();
+        promoDao.byCode.put("WELCOME10", new Promotion(1, "WELCOME10", Promotion.TYPE_PERCENT,
+                new BigDecimal("10"), today.minusDays(1), today.plusDays(10)));
+        promoDao.byCode.put("TET2026", new Promotion(3, "TET2026", Promotion.TYPE_PERCENT,
+                new BigDecimal("15"), today.minusDays(30), today.minusDays(5)));
+
+        Map<String, Object> sessionAttrs = new HashMap<>();
+        sessionAttrs.put("currentUser", sampleCustomer(5, "khach01", "Nguyễn Văn An"));
+        sessionAttrs.put(CartServlet.SESSION_CART_KEY, new LinkedHashMap<>(Map.of(9, 2))); // subtotal = 800,000
+
+        // 1. Áp mã hợp lệ -> trừ 10% = 80,000 -> còn 720,000 và giữ nguyên địa chỉ
+        ServletHarness hApply = new ServletHarness(Map.of(
+                "action", "apply_promo",
+                "promoCode", "welcome10",
+                "shippingAddress", "12 Nguyễn Huệ"
+        ), sessionAttrs);
+        new CheckoutServlet(pDao, oDao, promoDao).doPost(hApply.request, hApply.response);
+        assertEquals("/WEB-INF/views/client/checkout.jsp", hApply.forwardedTo.get());
+        assertEquals("12 Nguyễn Huệ", hApply.reqAttrs.get("shippingAddress"));
+        assertEquals(0, new BigDecimal("80000").compareTo((BigDecimal) hApply.reqAttrs.get("discountAmount")));
+        assertEquals(0, new BigDecimal("720000").compareTo((BigDecimal) hApply.reqAttrs.get("cartFinalTotal")));
+        assertEquals("WELCOME10", sessionAttrs.get(CheckoutServlet.SESSION_PROMO_CODE_KEY));
+
+        // 2. Áp mã hết hạn -> báo lỗi rõ ràng và không giảm tiền
+        ServletHarness hExp = new ServletHarness(Map.of(
+                "action", "apply_promo",
+                "promoCode", "TET2026",
+                "shippingAddress", "12 Nguyễn Huệ"
+        ), sessionAttrs);
+        new CheckoutServlet(pDao, oDao, promoDao).doPost(hExp.request, hExp.response);
+        assertTrue(hExp.reqAttrs.get("promoError").toString().contains("hết hạn"));
+        assertEquals(0, BigDecimal.ZERO.compareTo((BigDecimal) hExp.reqAttrs.get("discountAmount")));
+
+        // 3. Đặt hàng kèm promoCode hợp lệ -> gọi overload 4 tham số và xóa promo khỏi session
+        ServletHarness hPlace = new ServletHarness(Map.of(
+                "action", "place_order",
+                "promoCode", "WELCOME10",
+                "shippingAddress", "12 Nguyễn Huệ, Quận 1, TP.HCM"
+        ), sessionAttrs);
+        new CheckoutServlet(pDao, oDao, promoDao).doPost(hPlace.request, hPlace.response);
+        assertEquals("WELCOME10", oDao.capturedPromoCode);
+        assertEquals("/QLBHDT/checkout?success=1&orderId=202", hPlace.redirectedTo.get());
+        assertNull(sessionAttrs.get(CheckoutServlet.SESSION_PROMO_CODE_KEY));
+    }
+
+    private static class StubPromotionDAO extends PromotionDAO {
+        final Map<String, Promotion> byCode = new HashMap<>();
+
+        @Override
+        public Promotion findByCode(String code) {
+            return byCode.get(code != null ? code.trim().toUpperCase() : "");
+        }
+
+        @Override
+        public List<Promotion> findActivePromotions() {
+            return Collections.emptyList();
+        }
+    }
+
     private static class StubProductDAO extends ProductDAO {
         final Map<Integer, Product> byId = new HashMap<>();
 
@@ -193,15 +265,22 @@ class CheckoutServletTest {
         int capturedUserId;
         String capturedAddress;
         Map<Integer, Integer> capturedCart;
+        String capturedPromoCode;
         int nextOrderId = 100;
         RuntimeException throwOnPlace;
 
         @Override
         public int placeOrder(int userId, String shippingAddress, Map<Integer, Integer> productQuantities) {
+            return placeOrder(userId, shippingAddress, productQuantities, null);
+        }
+
+        @Override
+        public int placeOrder(int userId, String shippingAddress, Map<Integer, Integer> productQuantities, String promoCode) {
             placeOrderCalled = true;
             capturedUserId = userId;
             capturedAddress = shippingAddress;
             capturedCart = new LinkedHashMap<>(productQuantities);
+            capturedPromoCode = promoCode;
             if (throwOnPlace != null) {
                 throw throwOnPlace;
             }
