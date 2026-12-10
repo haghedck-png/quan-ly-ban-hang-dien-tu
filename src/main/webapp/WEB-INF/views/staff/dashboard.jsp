@@ -80,6 +80,16 @@
                                 </span>
                             </a>
                         </c:if>
+                        <c:if test="${userRole == 'TECHNICAL'}">
+                            <a href="${pageContext.request.contextPath}/staff/technical" class="nav-item">
+                                <span class="nav-item-label">
+                                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                        <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+                                    </svg>
+                                    <span>Bảo hành &amp; Đổi trả</span>
+                                </span>
+                            </a>
+                        </c:if>
                         <div class="sidebar-divider" role="separator"></div>
                         <a href="${pageContext.request.contextPath}/home" class="nav-item">
                             <span class="nav-item-label">
@@ -172,7 +182,7 @@
             </c:if>
 
             <c:if test="${userRole == 'ADMIN' or userRole == 'TECHNICAL'}">
-                <article class="module-card is-disabled" aria-disabled="true">
+                <article class="module-card">
                     <div>
                         <div class="module-card-head">
                             <span class="module-icon" aria-hidden="true">
@@ -180,10 +190,15 @@
                                     <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
                                 </svg>
                             </span>
-                            <span class="badge-soon">Sắp ra mắt</span>
+                            <span class="mode-badge">Sẵn sàng</span>
                         </div>
                         <h2>Bảo hành &amp; Đổi trả</h2>
-                        <p>Tiếp nhận và xử lý yêu cầu bảo hành, sửa chữa và đổi trả thiết bị từ khách hàng.</p>
+                        <p>Tiếp nhận, kiểm tra kỹ thuật và cập nhật tiến độ xử lý yêu cầu bảo hành, sửa chữa và đổi trả thiết bị.</p>
+                    </div>
+                    <div>
+                        <a href="${pageContext.request.contextPath}/staff/technical" class="btn btn-primary">
+                            Mở bảo hành &amp; đổi trả
+                        </a>
                     </div>
                 </article>
             </c:if>

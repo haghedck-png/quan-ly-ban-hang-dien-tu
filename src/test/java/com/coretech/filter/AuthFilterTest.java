@@ -118,6 +118,27 @@ class AuthFilterTest {
     }
 
     @Test
+    void isTechnicalPathVaHasAccess_chiChoPhepAdminVaTechnical_chanSalesWarehouseCustomer() {
+        assertTrue(AuthFilter.isTechnicalPath("/staff/technical"));
+        assertTrue(AuthFilter.isTechnicalPath("/staff/technical/"));
+        assertTrue(AuthFilter.isTechnicalPath("/staff/technical/detail"));
+        assertFalse(AuthFilter.isTechnicalPath("/staff/technically"));
+        assertFalse(AuthFilter.isTechnicalPath("/staff/dashboard"));
+        assertFalse(AuthFilter.isTechnicalPath(null));
+
+        for (String path : new String[]{"/staff/technical", "/staff/technical/requests"}) {
+            assertTrue(AuthFilter.hasAccess(path, "ADMIN"));
+            assertTrue(AuthFilter.hasAccess(path, "TECHNICAL"));
+
+            assertFalse(AuthFilter.hasAccess(path, "SALES"));
+            assertFalse(AuthFilter.hasAccess(path, "WAREHOUSE"));
+            assertFalse(AuthFilter.hasAccess(path, "CUSTOMER"));
+            assertFalse(AuthFilter.hasAccess(path, "ACCOUNTANT"));
+            assertFalse(AuthFilter.hasAccess(path, null));
+        }
+    }
+
+    @Test
     void hasAccess_checkoutProfileOrders_choPhepMoiRoleHopLeDaDangNhap() {
         String[] paths = {"/checkout", "/profile", "/orders", "/orders/my-orders"};
         String[] validRoles = {"ADMIN", "SALES", "WAREHOUSE", "TECHNICAL", "CUSTOMER"};
@@ -202,12 +223,45 @@ class AuthFilterTest {
     }
 
     @Test
+    void doFilter_technicalPath_chuaDangNhap302_salesWarehouseCustomer403_technicalVaAdminQuaDuoc() throws Exception {
+        FilterHarness hGuest = new FilterHarness("/QLBHDT", "/staff/technical", null, null);
+        new AuthFilter().doFilter(hGuest.request, hGuest.response, hGuest.chain);
+        assertEquals("/QLBHDT/login?error=login_required", hGuest.redirectedTo.get());
+        assertEquals("/staff/technical", hGuest.sessionAttrs.get("redirectAfterLogin"));
+        assertFalse(hGuest.chainCalled.get());
+
+        for (String deniedRole : new String[]{"SALES", "WAREHOUSE", "CUSTOMER"}) {
+            User denied = new User();
+            denied.setUsername(deniedRole.toLowerCase());
+            denied.setRoleName(deniedRole);
+
+            FilterHarness hDenied = new FilterHarness("/QLBHDT", "/staff/technical", null, denied);
+            new AuthFilter().doFilter(hDenied.request, hDenied.response, hDenied.chain);
+            assertEquals(HttpServletResponse.SC_FORBIDDEN, hDenied.status.get(), deniedRole + " phải bị 403");
+            assertEquals("/WEB-INF/views/common/403.jsp", hDenied.forwardedTo.get());
+            assertFalse(hDenied.chainCalled.get());
+        }
+
+        for (String allowedRole : new String[]{"TECHNICAL", "ADMIN"}) {
+            User allowed = new User();
+            allowed.setUsername(allowedRole.toLowerCase());
+            allowed.setRoleName(allowedRole);
+
+            FilterHarness hAllowed = new FilterHarness("/QLBHDT", "/staff/technical", null, allowed);
+            new AuthFilter().doFilter(hAllowed.request, hAllowed.response, hAllowed.chain);
+            assertTrue(hAllowed.chainCalled.get(), allowedRole + " phải qua được /staff/technical");
+            assertNull(hAllowed.forwardedTo.get());
+            assertNull(hAllowed.redirectedTo.get());
+        }
+    }
+
+    @Test
     void doFilter_adminVaoCaAdminVaStaffDeuDuocChoPhep() throws Exception {
         User admin = new User();
         admin.setUsername("admin");
         admin.setRoleName("ADMIN");
 
-        for (String servletPath : new String[]{"/admin", "/admin/dashboard", "/staff", "/staff/dashboard", "/orders"}) {
+        for (String servletPath : new String[]{"/admin", "/admin/dashboard", "/staff", "/staff/dashboard", "/staff/technical", "/orders"}) {
             FilterHarness h = new FilterHarness("/QLBHDT_war_exploded", servletPath, null, admin);
             new AuthFilter().doFilter(h.request, h.response, h.chain);
             assertTrue(h.chainCalled.get(), "ADMIN phải qua được " + servletPath);

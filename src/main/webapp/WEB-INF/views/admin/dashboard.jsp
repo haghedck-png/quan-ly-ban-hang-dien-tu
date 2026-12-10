@@ -130,13 +130,33 @@
                     <h2>Quản lý kho</h2>
                     <p>Cảnh báo hết/sắp hết hàng, nhập kho ghi phiếu (StockReceipts) và điều chỉnh tồn kho an toàn.</p>
                 </div>
-                <div>
-                    <a href="${pageContext.request.contextPath}/staff/warehouse" class="btn btn-primary">
-                        Mở quản lý kho
-                    </a>
-                </div>
-            </article>
-        </section>
+                    <div>
+                        <a href="${pageContext.request.contextPath}/staff/warehouse" class="btn btn-primary">
+                            Mở quản lý kho
+                        </a>
+                    </div>
+                </article>
+
+                <article class="module-card">
+                    <div>
+                        <div class="module-card-head">
+                            <span class="module-icon" aria-hidden="true">
+                                <svg class="ui-icon" viewBox="0 0 24 24">
+                                    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+                                </svg>
+                            </span>
+                            <span class="mode-badge">Sẵn sàng</span>
+                        </div>
+                        <h2>Bảo hành &amp; Đổi trả</h2>
+                        <p>Tiếp nhận, kiểm tra kỹ thuật và cập nhật tiến độ xử lý yêu cầu bảo hành, đổi trả từ khách hàng.</p>
+                    </div>
+                    <div>
+                        <a href="${pageContext.request.contextPath}/staff/technical" class="btn btn-primary">
+                            Mở bảo hành &amp; đổi trả
+                        </a>
+                    </div>
+                </article>
+            </section>
     </main>
 </div>
 </body>

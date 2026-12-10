@@ -18,6 +18,7 @@
         <class>com.coretech.entity.Supplier</class>
         <class>com.coretech.entity.StockReceipt</class>
         <class>com.coretech.entity.StockReceiptDetail</class>
+        <class>com.coretech.entity.WarrantyRequest</class>
 
         <properties>
             <!-- Giữ nguyên cấu trúc bảng QLBHDTnew, không tự động sửa DDL -->
