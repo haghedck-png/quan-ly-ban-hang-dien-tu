@@ -79,6 +79,7 @@
                 </c:if>
 
                 <form id="loginForm" action="${pageContext.request.contextPath}/login" method="POST" novalidate>
+                    <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                     <!-- Tên đăng nhập -->
                     <div class="input-group">
                         <label for="username" class="input-label">Tên đăng nhập</label>

@@ -93,6 +93,7 @@
                 <div class="card-body">
                     <form id="categoryForm" method="post"
                           action="${pageContext.request.contextPath}/admin/categories" novalidate>
+                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                         <input type="hidden" name="action" value="${isEdit ? 'update' : 'create'}">
                         <c:if test="${isEdit}">
                             <input type="hidden" name="category_id" value="<c:out value='${formCategoryId}' />">
@@ -241,13 +242,18 @@
                                         </td>
                                         <td class="col-actions">
                                             <div class="action-group">
-                                                <a href="${pageContext.request.contextPath}/admin/categories?action=edit&amp;id=${cat.categoryId}"
+                                                <c:url var="editCategoryUrl" value="/admin/categories">
+                                                    <c:param name="action" value="edit" />
+                                                    <c:param name="id" value="${cat.categoryId}" />
+                                                </c:url>
+                                                <a href="<c:out value='${editCategoryUrl}' />"
                                                    class="btn btn-sm btn-edit"
                                                    aria-label="Sửa danh mục <c:out value='${cat.categoryName}' />">Sửa</a>
                                                 <form class="inline-form delete-category-form"
                                                       method="post"
                                                       action="${pageContext.request.contextPath}/admin/categories"
                                                       data-category-name="<c:out value='${cat.categoryName}' />">
+                                                    <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                                     <input type="hidden" name="action" value="delete">
                                                     <input type="hidden" name="category_id"
                                                            value="<c:out value='${cat.categoryId}' />">

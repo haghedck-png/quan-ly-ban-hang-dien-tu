@@ -97,6 +97,7 @@
 
                     <div class="sidebar-footer">
                         <form class="logout-form" method="post" action="${pageContext.request.contextPath}/logout">
+                            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                             <button type="submit" class="btn-logout">
                                 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
                                     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
@@ -361,6 +362,7 @@
                                         </div>
                                         <div class="action-group">
                                             <form class="inline-form" method="post" action="${pageContext.request.contextPath}/staff/sales/orders">
+                                                <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                                 <input type="hidden" name="action" value="approve">
                                                 <input type="hidden" name="orderId" value="<c:out value='${selectedOrder.orderId}' />">
                                                 <button type="submit" class="btn btn-primary">
@@ -371,6 +373,7 @@
                                                   method="post"
                                                   action="${pageContext.request.contextPath}/staff/sales/orders"
                                                   data-order-id="<c:out value='${selectedOrder.orderId}' />">
+                                                <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                                 <input type="hidden" name="action" value="cancel">
                                                 <input type="hidden" name="orderId" value="<c:out value='${selectedOrder.orderId}' />">
                                                 <button type="submit" class="btn btn-danger">
@@ -391,6 +394,7 @@
                                 <span class="user-meta-sub">Chuyển đơn hàng sang bước tiếp theo hoặc hủy đơn (tự hoàn tồn kho):</span>
                                 <div class="action-group">
                                     <form class="inline-form" method="post" action="${pageContext.request.contextPath}/staff/sales/orders">
+                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="action" value="advance">
                                         <input type="hidden" name="orderId" value="<c:out value='${selectedOrder.orderId}' />">
                                         <input type="hidden" name="nextStatus" value="CONFIRMED">
@@ -400,6 +404,7 @@
                                           method="post"
                                           action="${pageContext.request.contextPath}/staff/sales/orders"
                                           data-order-id="<c:out value='${selectedOrder.orderId}' />">
+                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="action" value="cancel">
                                         <input type="hidden" name="orderId" value="<c:out value='${selectedOrder.orderId}' />">
                                         <button type="submit" class="btn btn-danger">Hủy đơn</button>
@@ -411,6 +416,7 @@
                                 <span class="user-meta-sub">Đơn hàng đã xác nhận — sẵn sàng bàn giao vận chuyển:</span>
                                 <div class="action-group">
                                     <form class="inline-form" method="post" action="${pageContext.request.contextPath}/staff/sales/orders">
+                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="action" value="advance">
                                         <input type="hidden" name="orderId" value="<c:out value='${selectedOrder.orderId}' />">
                                         <input type="hidden" name="nextStatus" value="SHIPPING">
@@ -420,6 +426,7 @@
                                           method="post"
                                           action="${pageContext.request.contextPath}/staff/sales/orders"
                                           data-order-id="<c:out value='${selectedOrder.orderId}' />">
+                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="action" value="cancel">
                                         <input type="hidden" name="orderId" value="<c:out value='${selectedOrder.orderId}' />">
                                         <button type="submit" class="btn btn-danger">Hủy đơn</button>
@@ -431,6 +438,7 @@
                                 <span class="user-meta-sub">Đơn hàng đang được giao tới khách hàng:</span>
                                 <div class="action-group">
                                     <form class="inline-form" method="post" action="${pageContext.request.contextPath}/staff/sales/orders">
+                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="action" value="advance">
                                         <input type="hidden" name="orderId" value="<c:out value='${selectedOrder.orderId}' />">
                                         <input type="hidden" name="nextStatus" value="COMPLETED">
@@ -440,6 +448,7 @@
                                           method="post"
                                           action="${pageContext.request.contextPath}/staff/sales/orders"
                                           data-order-id="<c:out value='${selectedOrder.orderId}' />">
+                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="action" value="cancel">
                                         <input type="hidden" name="orderId" value="<c:out value='${selectedOrder.orderId}' />">
                                         <button type="submit" class="btn btn-danger">Hủy đơn (Giao thất bại)</button>
@@ -589,6 +598,7 @@
                                             </a>
                                             <c:if test="${ord.status == 'PENDING_APPROVAL' and isAdmin}">
                                                 <form class="inline-form" method="post" action="${pageContext.request.contextPath}/staff/sales/orders">
+                                                    <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                                     <input type="hidden" name="action" value="approve">
                                                     <input type="hidden" name="orderId" value="<c:out value='${ord.orderId}' />">
                                                     <button type="submit" class="btn btn-sm btn-toggle-on">

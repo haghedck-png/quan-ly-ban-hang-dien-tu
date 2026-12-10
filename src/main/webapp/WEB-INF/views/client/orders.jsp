@@ -224,6 +224,7 @@
                               action="${pageContext.request.contextPath}/orders"
                               class="inline-form js-cancel-order-form"
                               data-order-id="<c:out value='${selectedOrder.orderId}' />">
+                            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                             <input type="hidden" name="action" value="cancel">
                             <input type="hidden" name="orderId" value="<c:out value='${selectedOrder.orderId}' />">
                             <button type="submit" class="btn btn-danger-outline">
@@ -339,6 +340,7 @@
                                                           action="${pageContext.request.contextPath}/orders"
                                                           class="inline-form js-cancel-order-form"
                                                           data-order-id="<c:out value='${ord.orderId}' />">
+                                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                                         <input type="hidden" name="action" value="cancel">
                                                         <input type="hidden" name="orderId" value="<c:out value='${ord.orderId}' />">
                                                         <button type="submit" class="btn btn-sm btn-danger-outline">

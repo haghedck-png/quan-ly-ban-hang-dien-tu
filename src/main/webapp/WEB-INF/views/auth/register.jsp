@@ -60,6 +60,7 @@
                 </c:if>
 
                 <form id="registerForm" action="${pageContext.request.contextPath}/register" method="POST" novalidate>
+                    <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                     <!-- 1. Họ và tên -->
                     <div class="input-group">
                         <label for="fullname" class="input-label">Họ và tên</label>

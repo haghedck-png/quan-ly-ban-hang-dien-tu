@@ -97,6 +97,7 @@
 
                     <div class="sidebar-footer">
                         <form class="logout-form" method="post" action="${pageContext.request.contextPath}/logout">
+                            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                             <button type="submit" class="btn-logout">
                                 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
                                     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
@@ -346,6 +347,7 @@
                                         <div class="wh-actions-stack">
                                             <!-- Form Nhập kho (+SL, ghi StockReceipts + StockReceiptDetails) -->
                                             <form class="wh-inline-form" method="post" action="${pageContext.request.contextPath}/staff/warehouse">
+                                                <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                                 <input type="hidden" name="action" value="restock">
                                                 <input type="hidden" name="productId" value="<c:out value='${p.productId}' />">
                                                 <c:if test="${not empty suppliers}">
@@ -383,6 +385,7 @@
 
                                             <!-- Form Giảm kho (-SL, chặn âm kho) -->
                                             <form class="wh-inline-form" method="post" action="${pageContext.request.contextPath}/staff/warehouse">
+                                                <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                                 <input type="hidden" name="action" value="adjust_down">
                                                 <input type="hidden" name="productId" value="<c:out value='${p.productId}' />">
                                                 <label for="out-<c:out value='${p.productId}' />" class="sr-only">

@@ -3,6 +3,7 @@ package com.coretech.controller;
 import com.coretech.dao.UserDAO;
 import com.coretech.entity.User;
 import com.coretech.filter.AuthFilter;
+import com.coretech.filter.CsrfFilter;
 import com.coretech.util.PasswordUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -11,12 +12,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 // Xử lý hiển thị form và xác thực đăng nhập cho toàn bộ vai trò
 @WebServlet("/login")
 public class LoginServlet extends HttpServlet {
 
     private static final String LOGIN_VIEW = "/WEB-INF/views/auth/login.jsp";
+    private static final Logger LOGGER = Logger.getLogger(LoginServlet.class.getName());
     private final UserDAO userDAO = new UserDAO();
 
     @Override
@@ -61,7 +65,14 @@ public class LoginServlet extends HttpServlet {
             return;
         }
 
-        User user = userDAO.findByUsername(username);
+        User user;
+        try {
+            user = userDAO.findByUsername(username);
+        } catch (RuntimeException e) {
+            LOGGER.log(Level.SEVERE, "Loi CSDL tai LoginServlet", e);
+            forwardError(request, response, username, "Hệ thống đang bận, vui lòng thử lại sau.");
+            return;
+        }
         if (user == null || !PasswordUtil.checkPassword(password, user.getPassword())) {
             forwardError(request, response, username, "Tên đăng nhập hoặc mật khẩu không chính xác.");
             return;
@@ -72,11 +83,12 @@ public class LoginServlet extends HttpServlet {
             return;
         }
 
-        // 1. Lấy/tạo session TRƯỚC để tránh IllegalStateException khi gọi changeSessionId
+        // 1. Lấy/tạo session TRƯỚC để tránh IllegalStateException khi gọi changeSessionId (đồng thời bảo toàn giỏ hàng)
         HttpSession session = request.getSession(true);
 
-        // 2. Chống Session Fixation bằng cách cấp lại session ID mới
+        // 2. Chống Session Fixation và xoay vòng CSRF token mới cho phiên đã xác thực
         request.changeSessionId();
+        CsrfFilter.rotateToken(session);
 
         // 3. Xóa mã băm mật khẩu trước khi lưu user vào session
         user.setPassword(null);

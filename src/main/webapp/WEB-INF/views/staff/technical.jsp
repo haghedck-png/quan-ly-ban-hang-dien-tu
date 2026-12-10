@@ -94,6 +94,7 @@
 
                     <div class="sidebar-footer">
                         <form class="logout-form" method="post" action="${pageContext.request.contextPath}/logout">
+                            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                             <button type="submit" class="btn-logout">
                                 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
                                     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
@@ -375,6 +376,7 @@
                                 </span>
                                 <div class="action-group">
                                     <form class="inline-form" method="post" action="${pageContext.request.contextPath}/staff/technical">
+                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="requestId" value="<c:out value='${selectedRequest.requestId}' />">
                                         <input type="hidden" name="nextStatus" value="PROCESSING">
                                         <button type="submit" class="btn btn-primary">
@@ -385,6 +387,7 @@
                                           method="post"
                                           action="${pageContext.request.contextPath}/staff/technical"
                                           data-confirm-msg="Bạn có chắc chắn muốn TỪ CHỐI phiếu #<c:out value='${selectedRequest.requestId}' />? Sau khi từ chối sẽ không thể chỉnh sửa lại.">
+                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="requestId" value="<c:out value='${selectedRequest.requestId}' />">
                                         <input type="hidden" name="nextStatus" value="REJECTED">
                                         <button type="submit" class="btn btn-danger">
@@ -403,6 +406,7 @@
                                           method="post"
                                           action="${pageContext.request.contextPath}/staff/technical"
                                           data-confirm-msg="Xác nhận đã hoàn tất kiểm tra/sửa chữa kỹ thuật (DONE) cho phiếu #<c:out value='${selectedRequest.requestId}' />?">
+                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="requestId" value="<c:out value='${selectedRequest.requestId}' />">
                                         <input type="hidden" name="nextStatus" value="DONE">
                                         <button type="submit" class="btn btn-primary">
@@ -413,6 +417,7 @@
                                           method="post"
                                           action="${pageContext.request.contextPath}/staff/technical"
                                           data-confirm-msg="Xác nhận đã đổi trả &amp; bàn giao thiết bị cho khách (RETURNED) với phiếu #<c:out value='${selectedRequest.requestId}' />? Trạng thái này sẽ đóng phiếu.">
+                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="requestId" value="<c:out value='${selectedRequest.requestId}' />">
                                         <input type="hidden" name="nextStatus" value="RETURNED">
                                         <button type="submit" class="btn btn-toggle-on">
@@ -423,6 +428,7 @@
                                           method="post"
                                           action="${pageContext.request.contextPath}/staff/technical"
                                           data-confirm-msg="Bạn có chắc chắn muốn TỪ CHỐI phiếu #<c:out value='${selectedRequest.requestId}' />? Sau khi từ chối sẽ không thể chỉnh sửa lại.">
+                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="requestId" value="<c:out value='${selectedRequest.requestId}' />">
                                         <input type="hidden" name="nextStatus" value="REJECTED">
                                         <button type="submit" class="btn btn-danger">
@@ -441,6 +447,7 @@
                                           method="post"
                                           action="${pageContext.request.contextPath}/staff/technical"
                                           data-confirm-msg="Xác nhận đã bàn giao thiết bị hoàn tất cho khách hàng (RETURNED) với phiếu #<c:out value='${selectedRequest.requestId}' />? Phiếu sẽ được khóa ở trạng thái kết thúc.">
+                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="requestId" value="<c:out value='${selectedRequest.requestId}' />">
                                         <input type="hidden" name="nextStatus" value="RETURNED">
                                         <button type="submit" class="btn btn-primary">

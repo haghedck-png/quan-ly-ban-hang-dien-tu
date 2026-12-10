@@ -124,6 +124,7 @@
                           action="${pageContext.request.contextPath}/admin/users"
                           data-edit-mode="${isEdit ? 'true' : 'false'}"
                           novalidate>
+                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                         <input type="hidden" name="action" value="${isEdit ? 'update' : 'create'}">
                         <c:if test="${isEdit}">
                             <input type="hidden" name="user_id" value="<c:out value='${formUserId}' />">
@@ -416,6 +417,7 @@
                                                         <form class="inline-form"
                                                               method="post"
                                                               action="${pageContext.request.contextPath}/admin/users">
+                                                            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                                             <input type="hidden" name="action" value="toggle">
                                                             <input type="hidden" name="user_id" value="<c:out value='${u.userId}' />">
                                                             <button type="submit"
@@ -429,6 +431,7 @@
                                                               method="post"
                                                               action="${pageContext.request.contextPath}/admin/users"
                                                               data-username="<c:out value='${u.username}' />">
+                                                            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                                             <input type="hidden" name="action" value="delete">
                                                             <input type="hidden" name="user_id" value="<c:out value='${u.userId}' />">
                                                             <button type="submit"

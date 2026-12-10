@@ -11,6 +11,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.regex.Pattern;
 
 // Xử lý hiển thị form và đăng ký tài khoản khách hàng mới (/register)
@@ -18,6 +20,7 @@ import java.util.regex.Pattern;
 public class RegisterServlet extends HttpServlet {
 
     private static final String REGISTER_VIEW = "/WEB-INF/views/auth/register.jsp";
+    private static final Logger LOGGER = Logger.getLogger(RegisterServlet.class.getName());
     private static final Pattern USERNAME_PATTERN = Pattern.compile("^[a-zA-Z0-9_]+$");
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
     private static final Pattern PHONE_PATTERN = Pattern.compile("^(0|\\+84)\\d{9}$");
@@ -157,7 +160,7 @@ public class RegisterServlet extends HttpServlet {
                 forwardError(request, response, fullname, username, email, phone, duplicateMessage);
                 return;
             }
-            System.err.println("Lỗi CSDL tại RegisterServlet: " + e.getMessage());
+            LOGGER.log(Level.SEVERE, "Loi CSDL tai RegisterServlet", e);
             forwardError(request, response, fullname, username, email, phone,
                     "Hệ thống đang bận, vui lòng thử lại sau.");
         }

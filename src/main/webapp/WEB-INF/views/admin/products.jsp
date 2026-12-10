@@ -123,6 +123,7 @@
                 <div class="card-body">
                     <form id="productForm" method="post"
                           action="${pageContext.request.contextPath}/admin/products" novalidate>
+                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                         <input type="hidden" name="action" value="${isEdit ? 'update' : 'create'}">
                         <c:if test="${isEdit}">
                             <input type="hidden" name="product_id" value="<c:out value='${formProductId}' />">
@@ -345,6 +346,7 @@
                                                 <form class="inline-form"
                                                       method="post"
                                                       action="${pageContext.request.contextPath}/admin/products">
+                                                    <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                                     <input type="hidden" name="action" value="toggle">
                                                     <input type="hidden" name="product_id" value="<c:out value='${p.productId}' />">
                                                     <button type="submit"
@@ -358,6 +360,7 @@
                                                       method="post"
                                                       action="${pageContext.request.contextPath}/admin/products"
                                                       data-product-name="<c:out value='${p.productName}' />">
+                                                    <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                                     <input type="hidden" name="action" value="delete">
                                                     <input type="hidden" name="product_id" value="<c:out value='${p.productId}' />">
                                                     <button type="submit"

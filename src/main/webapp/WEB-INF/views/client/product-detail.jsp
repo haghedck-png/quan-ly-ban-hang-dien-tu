@@ -192,6 +192,7 @@
                                 <c:when test="${product.stockQuantity > 0}">
                                     <c:set var="maxBuyQty" value="${product.stockQuantity > 99 ? 99 : product.stockQuantity}" />
                                     <form method="post" action="${pageContext.request.contextPath}/cart" class="add-to-cart-form">
+                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="action" value="add">
                                         <input type="hidden" name="productId" value="<c:out value='${product.productId}' />">
                                         <input type="hidden" name="redirect" value="detail">

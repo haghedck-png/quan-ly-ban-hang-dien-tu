@@ -13,9 +13,13 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 // DAO truy xuất và quản lý bảng Users và Roles bằng JPA (Hibernate 6) trên QLBHDTnew
 public class UserDAO {
+
+    private static final Logger LOGGER = Logger.getLogger(UserDAO.class.getName());
 
     private static final Set<String> VALID_ROLES = Set.of(
             "ADMIN", "SALES", "WAREHOUSE", "TECHNICAL", "CUSTOMER"
@@ -48,7 +52,7 @@ public class UserDAO {
                 return user;
             }
         } catch (RuntimeException e) {
-            System.err.println("Lỗi truy vấn UserDAO.findByUsername: " + e.getMessage());
+            LOGGER.log(Level.SEVERE, "Loi truy van UserDAO.findByUsername", e);
         } finally {
             em.close();
         }

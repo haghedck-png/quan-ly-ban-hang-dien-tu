@@ -64,11 +64,19 @@
 <body>
     <div class="card">
         <div class="code">403</div>
-        <h1>Truy cập bị từ chối</h1>
-        <c:if test="${not empty sessionScope.currentUser}">
-            <div class="badge">Vai trò hiện tại: <c:out value="${sessionScope.currentUser.roleName}" /></div>
-        </c:if>
-        <p>Bạn không có quyền truy cập vào trang này. Vui lòng quay lại khu vực được phép.</p>
+        <c:choose>
+            <c:when test="${csrfError}">
+                <h1>Yêu cầu bảo mật không hợp lệ</h1>
+                <p>Mã xác thực chống giả mạo yêu cầu (CSRF) bị thiếu hoặc đã hết hạn. Vui lòng quay lại và tải lại trang trước khi thực hiện lại thao tác.</p>
+            </c:when>
+            <c:otherwise>
+                <h1>Truy cập bị từ chối</h1>
+                <c:if test="${not empty sessionScope.currentUser}">
+                    <div class="badge">Vai trò hiện tại: <c:out value="${sessionScope.currentUser.roleName}" /></div>
+                </c:if>
+                <p>Bạn không có quyền truy cập vào trang này. Vui lòng quay lại khu vực được phép.</p>
+            </c:otherwise>
+        </c:choose>
         <a class="btn" href="${pageContext.request.contextPath}/home">Về trang chủ</a>
     </div>
 </body>

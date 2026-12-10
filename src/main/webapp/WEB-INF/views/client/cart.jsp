@@ -39,6 +39,7 @@
             </div>
             <c:if test="${not empty cartItems}">
                 <form method="post" action="${pageContext.request.contextPath}/cart" class="inline-form">
+                    <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                     <input type="hidden" name="action" value="clear">
                     <button type="submit" class="btn btn-sm btn-danger-outline">
                         Xóa toàn bộ giỏ
@@ -241,6 +242,7 @@
 
                                 <div class="cart-item-actions">
                                     <form method="post" action="${pageContext.request.contextPath}/cart" class="cart-qty-form">
+                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="action" value="update">
                                         <input type="hidden" name="productId" value="<c:out value='${item.product.productId}' />">
                                         <label for="qty-<c:out value='${item.product.productId}' />" class="sr-only">
@@ -265,6 +267,7 @@
                                     </div>
 
                                     <form method="post" action="${pageContext.request.contextPath}/cart" class="inline-form">
+                                        <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="action" value="remove">
                                         <input type="hidden" name="productId" value="<c:out value='${item.product.productId}' />">
                                         <button type="submit"

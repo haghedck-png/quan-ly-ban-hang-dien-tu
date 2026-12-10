@@ -213,6 +213,7 @@
                         </div>
 
                         <form id="checkoutForm" method="post" action="${pageContext.request.contextPath}/checkout" novalidate>
+                            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                             <div class="filter-group">
                                 <label for="shippingAddress" class="filter-label">
                                     Địa chỉ giao hàng <span class="required-mark" aria-hidden="true">*</span>

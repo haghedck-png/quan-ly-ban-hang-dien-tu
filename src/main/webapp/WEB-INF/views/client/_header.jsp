@@ -105,6 +105,7 @@
                             <c:out value="${sessionScope.currentUser.fullname}" />
                         </span>
                         <form class="inline-form" method="post" action="${pageContext.request.contextPath}/logout">
+                            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                             <button type="submit" class="btn btn-sm btn-nav-danger">Đăng xuất</button>
                         </form>
                     </c:otherwise>
