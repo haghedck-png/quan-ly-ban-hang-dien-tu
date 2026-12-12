@@ -105,6 +105,17 @@
                 </span>
             </a>
 
+            <a href="${pageContext.request.contextPath}/admin/reviews"
+               class="nav-item ${currentMenu == 'reviews' ? 'active' : ''}"
+               <c:if test="${currentMenu == 'reviews'}">aria-current="page"</c:if>>
+                <span class="nav-item-label">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                    </svg>
+                    <span>Đánh giá</span>
+                </span>
+            </a>
+
             <a href="${pageContext.request.contextPath}/staff/sales/orders"
                class="nav-item ${currentMenu == 'sales_orders' ? 'active' : ''}"
                <c:if test="${currentMenu == 'sales_orders'}">aria-current="page"</c:if>>
@@ -132,6 +143,18 @@
                 </span>
             </a>
 
+            <a href="${pageContext.request.contextPath}/staff/returns"
+               class="nav-item ${currentMenu == 'returns' ? 'active' : ''}"
+               <c:if test="${currentMenu == 'returns'}">aria-current="page"</c:if>>
+                <span class="nav-item-label">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <polyline points="1 4 1 10 7 10"></polyline>
+                        <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                    </svg>
+                    <span>Đổi trả &amp; Khiếu nại</span>
+                </span>
+            </a>
+
             <a href="${pageContext.request.contextPath}/staff/technical"
                class="nav-item ${currentMenu == 'technical' ? 'active' : ''}"
                <c:if test="${currentMenu == 'technical'}">aria-current="page"</c:if>>
@@ -139,7 +162,7 @@
                     <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
                     </svg>
-                    <span>Bảo hành &amp; Đổi trả</span>
+                    <span>Bảo hành kỹ thuật</span>
                 </span>
             </a>
 

@@ -46,4 +46,52 @@ class ReviewDAOTest {
         assertTrue(empty.isEmpty());
         assertEquals(0.0, reviewDAO.getAverageRatingByProductId(11), 0.001);
     }
+
+    @Test
+    void createReviewVaDeleteReview_chanChuaMuaChanTrungChanRatingSaiVaAdminXoaDuoc() {
+        // khach01 (user 5) đã mua COMPLETED sản phẩm 8 (SSD Samsung 980 500GB trong đơn #2) và chưa đánh giá
+        assertTrue(reviewDAO.hasCompletedPurchase(5, 8));
+        assertFalse(reviewDAO.hasReviewed(5, 8));
+        // khach01 chưa mua sản phẩm 11 (Camera Imou)
+        assertFalse(reviewDAO.hasCompletedPurchase(5, 11));
+
+        // Chặn khách chưa mua
+        assertThrows(ReviewDAO.ReviewBusinessException.class,
+                () -> reviewDAO.createReview(5, 11, 5, "Chưa mua nhưng thử đánh giá"));
+
+        // Chặn rating ngoài 1..5 và comment rỗng
+        assertThrows(ReviewDAO.ReviewBusinessException.class,
+                () -> reviewDAO.createReview(5, 8, 0, "Rating 0"));
+        assertThrows(ReviewDAO.ReviewBusinessException.class,
+                () -> reviewDAO.createReview(5, 8, 6, "Rating 6"));
+        assertThrows(ReviewDAO.ReviewBusinessException.class,
+                () -> reviewDAO.createReview(5, 8, 5, "   "));
+
+        int createdId = -1;
+        try {
+            createdId = reviewDAO.createReview(5, 8, 5, "SSD chạy rất nhanh, đóng gói cẩn thận!");
+            assertTrue(createdId > 0);
+            assertTrue(reviewDAO.hasReviewed(5, 8));
+
+            // Chặn đánh giá trùng cùng khách + cùng sản phẩm
+            assertThrows(ReviewDAO.ReviewBusinessException.class,
+                    () -> reviewDAO.createReview(5, 8, 4, "Thử đánh giá lần 2"));
+
+            // Admin tìm kiếm theo rating & từ khóa thấy đánh giá vừa tạo
+            int targetId = createdId;
+            List<Review> adminList = reviewDAO.findAllForAdmin(5, "đóng gói cẩn thận");
+            assertTrue(adminList.stream().anyMatch(r -> r.getReviewId() == targetId
+                    && "SSD Samsung 980 500GB".equals(r.getProductName())
+                    && "Nguyễn Văn An".equals(r.getReviewerName())));
+
+            // Admin xóa đánh giá thành công
+            assertTrue(reviewDAO.deleteReview(createdId));
+            createdId = -1;
+            assertFalse(reviewDAO.hasReviewed(5, 8));
+        } finally {
+            if (createdId > 0) {
+                reviewDAO.deleteReview(createdId);
+            }
+        }
+    }
 }

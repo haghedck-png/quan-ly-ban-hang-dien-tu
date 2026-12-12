@@ -125,14 +125,17 @@ CREATE TABLE Reviews (
     CONSTRAINT FK_Reviews_Products FOREIGN KEY (product_id) REFERENCES Products(product_id)
 );
 
--- Yêu cầu đổi trả / bảo hành (user_id: khách gửi, tech_staff_id: nhân viên kỹ thuật xử lý)
+-- Yêu cầu đổi trả / bảo hành (user_id: khách gửi, tech_staff_id: nhân viên phụ trách xử lý)
 CREATE TABLE WarrantyRequests (
     request_id        INT IDENTITY(1,1) PRIMARY KEY,
     order_detail_id   INT NOT NULL,
     user_id           INT NOT NULL,
     tech_staff_id     INT NULL,
-    request_type      VARCHAR(10) NOT NULL CHECK (request_type IN ('WARRANTY', 'RETURN')),
+    request_type      VARCHAR(20) NOT NULL
+        CONSTRAINT DF_Warranty_RequestType DEFAULT 'WARRANTY'
+        CONSTRAINT CK_Warranty_RequestType CHECK (request_type IN ('WARRANTY', 'RETURN_BASIC', 'RETURN_COMPLEX')),
     issue_description NVARCHAR(500) NOT NULL,
+    resolution_note   NVARCHAR(500) NULL,
     status            VARCHAR(20) NOT NULL DEFAULT 'RECEIVED'
         CHECK (status IN ('RECEIVED', 'PROCESSING', 'DONE', 'RETURNED', 'REJECTED')),
     created_date      DATETIME NOT NULL DEFAULT GETDATE(),
@@ -262,8 +265,8 @@ INSERT INTO Reviews (user_id, product_id, rating, [comment], created_date) VALUE
 
 -- Yêu cầu bảo hành / đổi trả (order_detail_id lấy từ bảng OrderDetails)
 INSERT INTO WarrantyRequests (order_detail_id, user_id, tech_staff_id, request_type, issue_description, status, created_date) VALUES
-(3, 5, 4,    'WARRANTY', N'Máy tự tắt nguồn khi chơi game', 'PROCESSING', '20261120'),
-(2, 5, NULL, 'RETURN',   N'Chuột bị double click',          'RECEIVED',   '20261126');
+(3, 5, 4,    'WARRANTY',     N'Máy tự tắt nguồn khi chơi game', 'PROCESSING', '20261120'),
+(2, 5, NULL, 'RETURN_BASIC', N'Chuột bị double click',          'RECEIVED',   '20261126');
 
 -- Nhà cung cấp (id 1 đến 3)
 INSERT INTO Suppliers (supplier_name, contact_info, debt_amount) VALUES

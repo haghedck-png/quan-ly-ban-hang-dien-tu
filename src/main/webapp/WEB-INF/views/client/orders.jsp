@@ -13,7 +13,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Đơn hàng của tôi - CoreTech</title>
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/client.css?v=5">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/client.css?v=6">
 </head>
 <body>
 <jsp:include page="_header.jsp">
@@ -37,9 +37,14 @@
                     (<c:out value="${fn:length(orders)}" /> đơn hàng).
                 </p>
             </div>
-            <a href="${pageContext.request.contextPath}/products" class="btn btn-secondary">
-                Tiếp tục mua sắm
-            </a>
+            <div class="page-head-actions">
+                <a href="${pageContext.request.contextPath}/warranty-requests" class="btn btn-outline-accent">
+                    Bảo hành &amp; Đổi trả
+                </a>
+                <a href="${pageContext.request.contextPath}/products" class="btn btn-secondary">
+                    Tiếp tục mua sắm
+                </a>
+            </div>
         </div>
 
         <c:choose>
@@ -460,6 +465,17 @@
                                                             </div>
                                                             <c:if test="${not empty item.categoryName}">
                                                                 <div class="confirm-prod-cat"><c:out value="${item.categoryName}" /></div>
+                                                            </c:if>
+                                                            <c:if test="${selectedOrder.status == 'COMPLETED'}">
+                                                                <c:url var="itemWarrantyUrl" value="/warranty-requests">
+                                                                    <c:param name="orderId" value="${selectedOrder.orderId}" />
+                                                                    <c:param name="productId" value="${item.productId}" />
+                                                                </c:url>
+                                                                <div class="order-item-warranty-action">
+                                                                    <a href="<c:out value='${itemWarrantyUrl}' />" class="btn-link-warranty">
+                                                                        Bảo hành / Đổi trả
+                                                                    </a>
+                                                                </div>
                                                             </c:if>
                                                         </div>
                                                     </div>

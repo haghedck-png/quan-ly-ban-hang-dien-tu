@@ -72,10 +72,16 @@ public class TechnicalWarrantyServlet extends HttpServlet {
             keyword = keyword.substring(0, MAX_KEYWORD_LENGTH);
         }
         String filterStatus = normalizeFilterStatus(request.getParameter("status"));
-        String filterRequestType = normalizeFilterRequestType(request.getParameter("requestType"));
+        String rawRequestTypeParam = request.getParameter("requestType");
+        boolean isAdmin = AuthFilter.ROLE_ADMIN.equals(currentUser.getRoleName());
+        String filterRequestType;
+        if (rawRequestTypeParam == null && !isAdmin) {
+            filterRequestType = WarrantyRequest.TYPE_WARRANTY;
+        } else {
+            filterRequestType = normalizeFilterRequestType(rawRequestTypeParam);
+        }
         int currentPage = parsePage(request.getParameter("page"));
 
-        boolean isAdmin = AuthFilter.ROLE_ADMIN.equals(currentUser.getRoleName());
         request.setAttribute("isAdmin", isAdmin);
         request.setAttribute("filterKeyword", keyword);
         request.setAttribute("filterStatus", filterStatus);
@@ -183,9 +189,34 @@ public class TechnicalWarrantyServlet extends HttpServlet {
             return;
         }
 
+        String resolutionNote = trimParam(request.getParameter("resolutionNote"));
+        if (resolutionNote.length() > WarrantyDAO.MAX_NOTE_LENGTH) {
+            session.setAttribute(SESSION_FLASH_ERROR_KEY,
+                    "Ghi chú xử lý không được vượt quá " + WarrantyDAO.MAX_NOTE_LENGTH + " ký tự.");
+            response.sendRedirect(ctx + "/staff/technical?id=" + requestId + "&error=invalid_note");
+            return;
+        }
+
+        boolean isAdmin = AuthFilter.ROLE_ADMIN.equals(currentUser.getRoleName());
         try {
-            // Tuyệt đối không nhận techStaffId từ form — luôn lấy từ sessionScope.currentUser
-            warrantyDAO.updateStatus(requestId, nextStatus, currentUser.getUserId());
+            if (!isAdmin) {
+                WarrantyRequest target = warrantyDAO.findById(requestId);
+                if (target != null && !WarrantyRequest.TYPE_WARRANTY.equals(target.getRequestType())) {
+                    session.setAttribute(SESSION_FLASH_ERROR_KEY,
+                            "Nhân viên Kỹ thuật chỉ được xử lý phiếu Bảo hành (WARRANTY). Phiếu đổi trả/khiếu nại thuộc thẩm quyền Bán hàng hoặc Quản trị viên.");
+                    response.sendRedirect(ctx + "/staff/technical?id=" + requestId + "&error=forbidden_type");
+                    return;
+                }
+            }
+
+            if (resolutionNote.isEmpty()) {
+                warrantyDAO.updateStatus(requestId, nextStatus, currentUser.getUserId());
+            } else {
+                Set<String> allowedTypes = isAdmin
+                        ? WarrantyDAO.VALID_REQUEST_TYPES
+                        : Set.of(WarrantyRequest.TYPE_WARRANTY);
+                warrantyDAO.updateStatus(requestId, nextStatus, currentUser.getUserId(), resolutionNote, allowedTypes);
+            }
             session.setAttribute(SESSION_FLASH_SUCCESS_KEY,
                     "Đã cập nhật phiếu #" + requestId + " sang trạng thái " + formatStatusLabel(nextStatus) + ".");
             response.sendRedirect(ctx + "/staff/technical?id=" + requestId + "&message=updated");

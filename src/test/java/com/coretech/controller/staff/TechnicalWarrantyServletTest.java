@@ -153,6 +153,36 @@ class TechnicalWarrantyServletTest {
         assertNotNull(hDbGet.reqAttrs.get("error"));
     }
 
+    @Test
+    void doPost_technicalBiChanTrenReturnBasicVaReturnComplex_adminDuocXuLy() throws Exception {
+        StubWarrantyDAO dao = new StubWarrantyDAO();
+        WarrantyRequest retBasic = new WarrantyRequest(10, 2, 5, null, WarrantyRequest.TYPE_RETURN_BASIC,
+                "Đổi trả cơ bản", WarrantyRequest.STATUS_RECEIVED, LocalDateTime.now());
+        WarrantyRequest retComplex = new WarrantyRequest(11, 2, 5, null, WarrantyRequest.TYPE_RETURN_COMPLEX,
+                "Khiếu nại phức tạp", WarrantyRequest.STATUS_RECEIVED, LocalDateTime.now());
+        dao.byId.put(10, retBasic);
+        dao.byId.put(11, retComplex);
+
+        Map<String, Object> techSession1 = sessionWith(userWithRole(4, "TECHNICAL"));
+        ServletHarness h1 = new ServletHarness(Map.of("requestId", "10", "nextStatus", "PROCESSING"), techSession1);
+        new TechnicalWarrantyServlet(dao).doPost(h1.request, h1.response);
+        assertEquals("/QLBHDT/staff/technical?id=10&error=forbidden_type", h1.redirectedTo.get());
+        assertFalse(dao.updateCalled);
+
+        Map<String, Object> techSession2 = sessionWith(userWithRole(4, "TECHNICAL"));
+        ServletHarness h2 = new ServletHarness(Map.of("requestId", "11", "nextStatus", "PROCESSING"), techSession2);
+        new TechnicalWarrantyServlet(dao).doPost(h2.request, h2.response);
+        assertEquals("/QLBHDT/staff/technical?id=11&error=forbidden_type", h2.redirectedTo.get());
+        assertFalse(dao.updateCalled);
+
+        // ADMIN vẫn xử lý được
+        Map<String, Object> adminSession = sessionWith(userWithRole(1, "ADMIN"));
+        ServletHarness hAdmin = new ServletHarness(Map.of("requestId", "11", "nextStatus", "PROCESSING"), adminSession);
+        new TechnicalWarrantyServlet(dao).doPost(hAdmin.request, hAdmin.response);
+        assertEquals("/QLBHDT/staff/technical?id=11&message=updated", hAdmin.redirectedTo.get());
+        assertTrue(dao.updateCalled);
+    }
+
     private Map<String, Object> sessionWith(User user) {
         Map<String, Object> attrs = new HashMap<>();
         attrs.put("currentUser", user);

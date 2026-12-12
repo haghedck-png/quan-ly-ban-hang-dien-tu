@@ -4,11 +4,13 @@ import com.coretech.dao.ProductDAO;
 import com.coretech.dao.ReviewDAO;
 import com.coretech.entity.Product;
 import com.coretech.entity.Review;
+import com.coretech.entity.User;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
 import java.time.format.DateTimeFormatter;
@@ -55,6 +57,9 @@ public class ProductDetailServlet extends HttpServlet {
             return;
         }
 
+        HttpSession session = request.getSession(false);
+        consumeReviewFlash(session, request);
+
         try {
             Product product = productDAO.findPublicById(productId);
             if (product == null) {
@@ -74,6 +79,15 @@ public class ProductDetailServlet extends HttpServlet {
                 }
             }
 
+            boolean hasPurchased = false;
+            boolean hasReviewed = false;
+            User currentUser = (session != null) ? (User) session.getAttribute("currentUser") : null;
+            if (currentUser != null && currentUser.getUserId() > 0) {
+                hasPurchased = reviewDAO.hasCompletedPurchase(currentUser.getUserId(), productId);
+                hasReviewed = reviewDAO.hasReviewed(currentUser.getUserId(), productId);
+            }
+            boolean canReview = (currentUser != null) && hasPurchased && !hasReviewed;
+
             List<Product> relatedProducts = productDAO.findRelatedPublicProducts(
                     product.getCategoryId(), productId, RELATED_LIMIT);
 
@@ -83,6 +97,9 @@ public class ProductDetailServlet extends HttpServlet {
             request.setAttribute("reviewCount", safeReviews.size());
             request.setAttribute("averageRating", averageRating);
             request.setAttribute("reviewDates", reviewDates);
+            request.setAttribute("hasPurchased", hasPurchased);
+            request.setAttribute("hasReviewed", hasReviewed);
+            request.setAttribute("canReview", canReview);
             request.setAttribute("relatedProducts",
                     relatedProducts != null ? relatedProducts : Collections.emptyList());
         } catch (RuntimeException e) {
@@ -93,11 +110,30 @@ public class ProductDetailServlet extends HttpServlet {
             request.setAttribute("reviewCount", 0);
             request.setAttribute("averageRating", 0.0);
             request.setAttribute("reviewDates", Collections.emptyMap());
+            request.setAttribute("hasPurchased", false);
+            request.setAttribute("hasReviewed", false);
+            request.setAttribute("canReview", false);
             request.setAttribute("relatedProducts", Collections.emptyList());
             request.setAttribute("error", SYSTEM_ERROR_MESSAGE);
         }
 
         request.getRequestDispatcher(DETAIL_VIEW).forward(request, response);
+    }
+
+    private void consumeReviewFlash(HttpSession session, HttpServletRequest request) {
+        if (session == null) {
+            return;
+        }
+        Object success = session.getAttribute(ReviewServlet.SESSION_FLASH_SUCCESS_KEY);
+        if (success != null) {
+            request.setAttribute("reviewSuccess", success.toString());
+            session.removeAttribute(ReviewServlet.SESSION_FLASH_SUCCESS_KEY);
+        }
+        Object err = session.getAttribute(ReviewServlet.SESSION_FLASH_ERROR_KEY);
+        if (err != null) {
+            request.setAttribute("reviewError", err.toString());
+            session.removeAttribute(ReviewServlet.SESSION_FLASH_ERROR_KEY);
+        }
     }
 
     private void markNotFound(HttpServletRequest request, HttpServletResponse response) {

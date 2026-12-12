@@ -147,6 +147,67 @@ class WarrantyDAOTest {
         assertEquals(countBefore, countAllRequests(), "Số bản ghi WarrantyRequests phải trở về y hệt ban đầu");
     }
 
+    @Test
+    void createRequestVaPhanQuyen3CapVaEscalate_chongIdorChongTrungVaKhongDoiTonKho() {
+        long countBefore = countAllRequests();
+        int createdId = -1;
+        try {
+            // 1. Chặn IDOR: khach01 (user 5) không thể tạo phiếu lên đơn #3 của khach02 (user 6)
+            assertThrows(WarrantyDAO.WarrantyBusinessException.class,
+                    () -> warrantyDAO.createRequest(5, 3, 10, WarrantyRequest.TYPE_WARRANTY, "Thử IDOR"));
+
+            // 2. Chặn đơn chưa COMPLETED: đơn #5 của khach01 đang PENDING
+            assertThrows(WarrantyDAO.WarrantyBusinessException.class,
+                    () -> warrantyDAO.createRequest(5, 5, 6, WarrantyRequest.TYPE_WARRANTY, "Đơn chưa hoàn thành"));
+
+            // 3. Chặn requestType ngoài whitelist
+            assertThrows(WarrantyDAO.WarrantyBusinessException.class,
+                    () -> warrantyDAO.createRequest(5, 2, 8, "INVALID_TYPE", "Loại sai"));
+
+            // 4. Tạo phiếu RETURN_BASIC thành công cho đơn COMPLETED #2, sản phẩm #8 (SSD Samsung 980) của khach01
+            createdId = warrantyDAO.createRequest(5, 2, 8, WarrantyRequest.TYPE_RETURN_BASIC, "Sản phẩm bị lỗi cổng kết nối");
+            assertTrue(createdId > 0);
+            int reqId = createdId;
+
+            // 5. Chặn tạo trùng phiếu đang mở cho cùng đơn #2 + sản phẩm #8
+            assertThrows(WarrantyDAO.WarrantyBusinessException.class,
+                    () -> warrantyDAO.createRequest(5, 2, 8, WarrantyRequest.TYPE_WARRANTY, "Tạo trùng phiếu"));
+
+            // 6. TECHNICAL (chỉ WARRANTY) bị chặn khi cố sửa phiếu RETURN_BASIC
+            assertThrows(WarrantyDAO.WarrantyBusinessException.class,
+                    () -> warrantyDAO.updateStatus(reqId, WarrantyRequest.STATUS_PROCESSING, 4,
+                            "KT thử sửa", java.util.Set.of(WarrantyRequest.TYPE_WARRANTY)));
+
+            // 7. SALES (RETURN_BASIC) tiếp nhận PROCESSING kèm ghi chú thành công
+            assertTrue(warrantyDAO.updateStatus(reqId, WarrantyRequest.STATUS_PROCESSING, 2,
+                    "Sales đã tiếp nhận đổi trả", java.util.Set.of(WarrantyRequest.TYPE_RETURN_BASIC)));
+            WarrantyRequest afterSales = warrantyDAO.findById(reqId);
+            assertEquals(WarrantyRequest.STATUS_PROCESSING, afterSales.getStatus());
+            assertEquals("Sales đã tiếp nhận đổi trả", afterSales.getResolutionNote());
+
+            // 8. SALES escalate phiếu RETURN_BASIC sang RETURN_COMPLEX cho ADMIN
+            assertTrue(warrantyDAO.escalateToAdmin(reqId, 2, "Khách khiếu nại yêu cầu hoàn tiền đặc biệt"));
+            WarrantyRequest afterEscalate = warrantyDAO.findById(reqId);
+            assertEquals(WarrantyRequest.TYPE_RETURN_COMPLEX, afterEscalate.getRequestType());
+
+            // 9. Sau khi đã là RETURN_COMPLEX, SALES bị chặn không được xử lý nữa
+            assertThrows(WarrantyDAO.WarrantyBusinessException.class,
+                    () -> warrantyDAO.updateStatus(reqId, WarrantyRequest.STATUS_RETURNED, 2,
+                            "Sales thử đóng", java.util.Set.of(WarrantyRequest.TYPE_RETURN_BASIC)));
+
+            // 10. ADMIN xử lý trực tiếp RETURN_COMPLEX sang RETURNED kèm resolutionNote
+            assertTrue(warrantyDAO.updateStatus(reqId, WarrantyRequest.STATUS_RETURNED, 1,
+                    "Admin đã duyệt đổi mới và chuyển Kho đối soát", WarrantyDAO.VALID_REQUEST_TYPES));
+            WarrantyRequest afterAdmin = warrantyDAO.findById(reqId);
+            assertEquals(WarrantyRequest.STATUS_RETURNED, afterAdmin.getStatus());
+            assertEquals("Admin đã duyệt đổi mới và chuyển Kho đối soát", afterAdmin.getResolutionNote());
+        } finally {
+            deleteTempRequest(createdId);
+        }
+
+        assertEquals(countBefore, countAllRequests(), "Số bản ghi WarrantyRequests phải trở về y hệt ban đầu");
+    }
+
     private int insertTempRequest(int orderDetailId, int userId, String type, String description) {
         EntityManager em = JPAUtil.getEntityManager();
         EntityTransaction tx = em.getTransaction();

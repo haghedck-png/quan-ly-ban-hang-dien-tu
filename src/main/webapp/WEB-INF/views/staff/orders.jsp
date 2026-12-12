@@ -8,7 +8,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CoreTech - Quản lý &amp; Xử lý đơn hàng</title>
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=3">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=4">
 </head>
 <body>
 <div class="admin-layout">
@@ -79,6 +79,15 @@
                                     <line x1="16" y1="17" x2="8" y2="17"></line>
                                 </svg>
                                 <span>Quản lý đơn hàng</span>
+                            </span>
+                        </a>
+                        <a href="${pageContext.request.contextPath}/staff/returns" class="nav-item">
+                            <span class="nav-item-label">
+                                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <polyline points="1 4 1 10 7 10"></polyline>
+                                    <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                                </svg>
+                                <span>Đổi trả &amp; Khiếu nại</span>
                             </span>
                         </a>
 

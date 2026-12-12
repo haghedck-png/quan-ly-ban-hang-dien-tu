@@ -66,6 +66,15 @@
                                     <span>Quản lý đơn hàng</span>
                                 </span>
                             </a>
+                            <a href="${pageContext.request.contextPath}/staff/returns" class="nav-item">
+                                <span class="nav-item-label">
+                                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                        <polyline points="1 4 1 10 7 10"></polyline>
+                                        <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                                    </svg>
+                                    <span>Đổi trả &amp; Khiếu nại</span>
+                                </span>
+                            </a>
                         </c:if>
                         <c:if test="${userRole == 'WAREHOUSE'}">
                             <a href="${pageContext.request.contextPath}/staff/warehouse" class="nav-item">
@@ -152,6 +161,26 @@
                     <div>
                         <a href="${pageContext.request.contextPath}/staff/sales/orders" class="btn btn-primary">
                             Mở quản lý đơn hàng
+                        </a>
+                    </div>
+                </article>
+                <article class="module-card">
+                    <div>
+                        <div class="module-card-head">
+                            <span class="module-icon" aria-hidden="true">
+                                <svg class="ui-icon" viewBox="0 0 24 24">
+                                    <polyline points="1 4 1 10 7 10"></polyline>
+                                    <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+                                </svg>
+                            </span>
+                            <span class="mode-badge">Sẵn sàng</span>
+                        </div>
+                        <h2>Đổi trả &amp; Khiếu nại</h2>
+                        <p>Tiếp nhận yêu cầu đổi trả cơ bản từ khách hàng và chuyển lên Quản trị viên nếu phát sinh khiếu nại phức tạp.</p>
+                    </div>
+                    <div>
+                        <a href="${pageContext.request.contextPath}/staff/returns" class="btn btn-primary">
+                            Mở đổi trả &amp; khiếu nại
                         </a>
                     </div>
                 </article>

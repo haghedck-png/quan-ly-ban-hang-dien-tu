@@ -21,7 +21,9 @@ import java.util.Set;
                 "/staff", "/staff/*",
                 "/checkout", "/checkout/*",
                 "/profile", "/profile/*",
-                "/orders", "/orders/*"
+                "/orders", "/orders/*",
+                "/reviews", "/reviews/*",
+                "/warranty-requests", "/warranty-requests/*"
         }
 )
 public class AuthFilter implements Filter {
@@ -118,34 +120,32 @@ public class AuthFilter implements Filter {
         return "/admin".equals(path) || (path != null && path.startsWith("/admin/"));
     }
 
-    // Kiểm tra đường dẫn thuộc phân hệ bán hàng (/staff/sales hoặc /staff/sales/*)
     public static boolean isSalesPath(String path) {
-        return "/staff/sales".equals(path) || (path != null && path.startsWith("/staff/sales/"));
+        return "/staff/sales".equals(path) || (path != null && path.startsWith("/staff/sales/"))
+                || "/staff/returns".equals(path) || (path != null && path.startsWith("/staff/returns/"));
     }
 
-    // Kiểm tra đường dẫn thuộc phân hệ kho (/staff/warehouse hoặc /staff/warehouse/*)
     public static boolean isWarehousePath(String path) {
         return "/staff/warehouse".equals(path) || (path != null && path.startsWith("/staff/warehouse/"));
     }
 
-    // Kiểm tra đường dẫn thuộc phân hệ kỹ thuật & bảo hành (/staff/technical hoặc /staff/technical/*)
     public static boolean isTechnicalPath(String path) {
         return "/staff/technical".equals(path) || (path != null && path.startsWith("/staff/technical/"));
     }
 
-    // Kiểm tra đường dẫn thuộc khu vực nhân viên (/staff hoặc /staff/*)
     public static boolean isStaffPath(String path) {
         return "/staff".equals(path) || (path != null && path.startsWith("/staff/"));
     }
 
-    // Kiểm tra đường dẫn yêu cầu đã đăng nhập (/checkout, /profile, /orders, /orders/*)
     public static boolean isAuthenticatedUserPath(String path) {
         if (path == null) {
             return false;
         }
         return "/checkout".equals(path) || path.startsWith("/checkout/")
                 || "/profile".equals(path) || path.startsWith("/profile/")
-                || "/orders".equals(path) || path.startsWith("/orders/");
+                || "/orders".equals(path) || path.startsWith("/orders/")
+                || "/reviews".equals(path) || path.startsWith("/reviews/")
+                || "/warranty-requests".equals(path) || path.startsWith("/warranty-requests/");
     }
 
     // Kiểm tra đường dẫn có nằm trong danh sách cần bảo vệ hay không

@@ -8,7 +8,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CoreTech - Kỹ thuật &amp; Bảo hành / Đổi trả</title>
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=4">
 </head>
 <body>
 <div class="admin-layout">
@@ -246,13 +246,13 @@
                         </h2>
                         <c:choose>
                             <c:when test="${selectedRequest.requestType == 'WARRANTY'}">
-                                <span class="type-badge type-warranty">Bảo hành</span>
+                                <span class="type-badge type-warranty">Bảo hành kỹ thuật</span>
                             </c:when>
-                            <c:when test="${selectedRequest.requestType == 'RETURN'}">
-                                <span class="type-badge type-return">Đổi trả</span>
+                            <c:when test="${selectedRequest.requestType == 'RETURN_COMPLEX'}">
+                                <span class="type-badge type-complex">Khiếu nại / Phức tạp</span>
                             </c:when>
                             <c:otherwise>
-                                <span class="badge-parent"><c:out value="${selectedRequest.requestType}" /></span>
+                                <span class="type-badge type-return">Đổi trả cơ bản</span>
                             </c:otherwise>
                         </c:choose>
 
@@ -361,35 +361,59 @@
                         </div>
                     </div>
 
-                    <!-- Mô tả lỗi chi tiết -->
                     <div class="wr-issue-box">
                         <span class="order-meta-label">Mô tả lỗi / Yêu cầu chi tiết từ khách hàng</span>
                         <p class="wr-issue-text"><c:out value="${selectedRequest.issueDescription}" /></p>
                     </div>
 
-                    <!-- Thanh nút chuyển trạng thái hợp lệ kế tiếp qua POST -->
+                    <c:if test="${not empty selectedRequest.resolutionNote}">
+                        <div class="wr-issue-box wr-resolution-box">
+                            <span class="order-meta-label">Ghi chú kết quả xử lý hiện tại</span>
+                            <p class="wr-issue-text"><c:out value="${selectedRequest.resolutionNote}" /></p>
+                        </div>
+                    </c:if>
+
+                    <c:set var="canTechModify" value="${isAdmin or selectedRequest.requestType == 'WARRANTY'}" />
+                    <c:if test="${canTechModify and not selectedRequest.terminalStatus}">
+                        <div class="wr-note-input-wrap">
+                            <label for="sharedResolutionNote" class="form-label">Ghi chú kết quả kiểm tra / bảo hành (tùy chọn, tối đa 500 ký tự)</label>
+                            <textarea id="sharedResolutionNote"
+                                      class="form-control"
+                                      rows="2"
+                                      maxlength="500"
+                                      placeholder="Ví dụ: Đã thay linh kiện và kiểm tra ổn định..."><c:out value="${selectedRequest.resolutionNote}" /></textarea>
+                        </div>
+                    </c:if>
+
                     <div class="order-action-bar">
                         <c:choose>
+                            <c:when test="${not canTechModify}">
+                                <span class="wr-terminal-note">
+                                    Phiếu đổi trả / khiếu nại thuộc thẩm quyền Bán hàng (SALES) hoặc Quản trị viên (ADMIN).
+                                </span>
+                            </c:when>
                             <c:when test="${selectedRequest.status == 'RECEIVED'}">
                                 <span class="user-meta-sub">
-                                    Phiếu đang chờ tiếp nhận — nhận xử lý kỹ thuật hoặc từ chối nếu không đủ điều kiện bảo hành/đổi trả:
+                                    Phiếu đang chờ tiếp nhận — nhận xử lý kỹ thuật hoặc từ chối nếu không đủ điều kiện bảo hành:
                                 </span>
                                 <div class="action-group">
-                                    <form class="inline-form" method="post" action="${pageContext.request.contextPath}/staff/technical">
+                                    <form class="inline-form js-sync-note-form" method="post" action="${pageContext.request.contextPath}/staff/technical">
                                         <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="requestId" value="<c:out value='${selectedRequest.requestId}' />">
                                         <input type="hidden" name="nextStatus" value="PROCESSING">
+                                        <input type="hidden" name="resolutionNote" value="">
                                         <button type="submit" class="btn btn-primary">
                                             Tiếp nhận xử lý (PROCESSING)
                                         </button>
                                     </form>
-                                    <form class="inline-form js-confirm-status-form"
+                                    <form class="inline-form js-sync-note-form"
                                           method="post"
                                           action="${pageContext.request.contextPath}/staff/technical"
                                           data-confirm-msg="Bạn có chắc chắn muốn TỪ CHỐI phiếu #<c:out value='${selectedRequest.requestId}' />? Sau khi từ chối sẽ không thể chỉnh sửa lại.">
                                         <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="requestId" value="<c:out value='${selectedRequest.requestId}' />">
                                         <input type="hidden" name="nextStatus" value="REJECTED">
+                                        <input type="hidden" name="resolutionNote" value="">
                                         <button type="submit" class="btn btn-danger">
                                             Từ chối yêu cầu (REJECTED)
                                         </button>
@@ -402,35 +426,38 @@
                                     Phiếu đang được kiểm tra/sửa chữa — chọn kết quả xử lý phù hợp:
                                 </span>
                                 <div class="action-group">
-                                    <form class="inline-form js-confirm-status-form"
+                                    <form class="inline-form js-sync-note-form"
                                           method="post"
                                           action="${pageContext.request.contextPath}/staff/technical"
                                           data-confirm-msg="Xác nhận đã hoàn tất kiểm tra/sửa chữa kỹ thuật (DONE) cho phiếu #<c:out value='${selectedRequest.requestId}' />?">
                                         <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="requestId" value="<c:out value='${selectedRequest.requestId}' />">
                                         <input type="hidden" name="nextStatus" value="DONE">
+                                        <input type="hidden" name="resolutionNote" value="">
                                         <button type="submit" class="btn btn-primary">
                                             Hoàn tất kỹ thuật (DONE)
                                         </button>
                                     </form>
-                                    <form class="inline-form js-confirm-status-form"
+                                    <form class="inline-form js-sync-note-form"
                                           method="post"
                                           action="${pageContext.request.contextPath}/staff/technical"
-                                          data-confirm-msg="Xác nhận đã đổi trả &amp; bàn giao thiết bị cho khách (RETURNED) với phiếu #<c:out value='${selectedRequest.requestId}' />? Trạng thái này sẽ đóng phiếu.">
+                                          data-confirm-msg="Xác nhận đã bàn giao thiết bị cho khách (RETURNED) với phiếu #<c:out value='${selectedRequest.requestId}' />? Trạng thái này sẽ đóng phiếu.">
                                         <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="requestId" value="<c:out value='${selectedRequest.requestId}' />">
                                         <input type="hidden" name="nextStatus" value="RETURNED">
+                                        <input type="hidden" name="resolutionNote" value="">
                                         <button type="submit" class="btn btn-toggle-on">
                                             Đã đổi trả / Bàn giao (RETURNED)
                                         </button>
                                     </form>
-                                    <form class="inline-form js-confirm-status-form"
+                                    <form class="inline-form js-sync-note-form"
                                           method="post"
                                           action="${pageContext.request.contextPath}/staff/technical"
                                           data-confirm-msg="Bạn có chắc chắn muốn TỪ CHỐI phiếu #<c:out value='${selectedRequest.requestId}' />? Sau khi từ chối sẽ không thể chỉnh sửa lại.">
                                         <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="requestId" value="<c:out value='${selectedRequest.requestId}' />">
                                         <input type="hidden" name="nextStatus" value="REJECTED">
+                                        <input type="hidden" name="resolutionNote" value="">
                                         <button type="submit" class="btn btn-danger">
                                             Từ chối (REJECTED)
                                         </button>
@@ -443,13 +470,14 @@
                                     Thiết bị đã xử lý kỹ thuật xong — xác nhận khi đã bàn giao lại cho khách hàng:
                                 </span>
                                 <div class="action-group">
-                                    <form class="inline-form js-confirm-status-form"
+                                    <form class="inline-form js-sync-note-form"
                                           method="post"
                                           action="${pageContext.request.contextPath}/staff/technical"
                                           data-confirm-msg="Xác nhận đã bàn giao thiết bị hoàn tất cho khách hàng (RETURNED) với phiếu #<c:out value='${selectedRequest.requestId}' />? Phiếu sẽ được khóa ở trạng thái kết thúc.">
                                         <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
                                         <input type="hidden" name="requestId" value="<c:out value='${selectedRequest.requestId}' />">
                                         <input type="hidden" name="nextStatus" value="RETURNED">
+                                        <input type="hidden" name="resolutionNote" value="">
                                         <button type="submit" class="btn btn-primary">
                                             Xác nhận đã trả khách (RETURNED)
                                         </button>
@@ -491,8 +519,9 @@
                         <label for="tech_requestType" class="form-label">Loại yêu cầu</label>
                         <select id="tech_requestType" name="requestType" class="form-control">
                             <option value="">-- Tất cả loại --</option>
-                            <option value="WARRANTY" <c:if test="${filterRequestType == 'WARRANTY'}">selected</c:if>>Bảo hành (WARRANTY)</option>
-                            <option value="RETURN" <c:if test="${filterRequestType == 'RETURN'}">selected</c:if>>Đổi trả (RETURN)</option>
+                            <option value="WARRANTY" <c:if test="${filterRequestType == 'WARRANTY'}">selected</c:if>>Bảo hành kỹ thuật (WARRANTY)</option>
+                            <option value="RETURN_BASIC" <c:if test="${filterRequestType == 'RETURN_BASIC'}">selected</c:if>>Đổi trả cơ bản (RETURN_BASIC)</option>
+                            <option value="RETURN_COMPLEX" <c:if test="${filterRequestType == 'RETURN_COMPLEX'}">selected</c:if>>Khiếu nại / Phức tạp (RETURN_COMPLEX)</option>
                         </select>
                     </div>
 
@@ -568,11 +597,11 @@
                                             <c:when test="${req.requestType == 'WARRANTY'}">
                                                 <span class="type-badge type-warranty">Bảo hành</span>
                                             </c:when>
-                                            <c:when test="${req.requestType == 'RETURN'}">
-                                                <span class="type-badge type-return">Đổi trả</span>
+                                            <c:when test="${req.requestType == 'RETURN_COMPLEX'}">
+                                                <span class="type-badge type-complex">Khiếu nại / Phức tạp</span>
                                             </c:when>
                                             <c:otherwise>
-                                                <span class="badge-parent"><c:out value="${req.requestType}" /></span>
+                                                <span class="type-badge type-return">Đổi trả cơ bản</span>
                                             </c:otherwise>
                                         </c:choose>
                                     </td>
@@ -709,32 +738,6 @@
     </main>
 </div>
 
-<script>
-    (function () {
-        var toggleBtn = document.getElementById('techSidebarToggle');
-        var sidebarContent = document.getElementById('techSidebarContent');
-        if (toggleBtn && sidebarContent) {
-            toggleBtn.addEventListener('click', function () {
-                var isOpen = sidebarContent.classList.toggle('is-open');
-                toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-            });
-        }
-
-        var serverErrorAlert = document.getElementById('serverErrorAlert');
-        if (serverErrorAlert) {
-            serverErrorAlert.focus();
-        }
-
-        var confirmForms = document.querySelectorAll('.js-confirm-status-form');
-        for (var i = 0; i < confirmForms.length; i++) {
-            confirmForms[i].addEventListener('submit', function (event) {
-                var msg = this.getAttribute('data-confirm-msg') || 'Bạn có chắc chắn muốn thực hiện thao tác này?';
-                if (!window.confirm(msg)) {
-                    event.preventDefault();
-                }
-            });
-        }
-    })();
-</script>
+<script src="${pageContext.request.contextPath}/assets/js/staff-warranty.js?v=1" defer></script>
 </body>
 </html>

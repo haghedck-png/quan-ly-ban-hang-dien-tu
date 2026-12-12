@@ -21,11 +21,11 @@ import java.time.LocalDateTime;
 public class WarrantyRequest implements Serializable {
     private static final long serialVersionUID = 1L;
 
-    // Khớp chính xác CHECK constraint của cột request_type trong QLBHDTnew.sql
     public static final String TYPE_WARRANTY = "WARRANTY";
-    public static final String TYPE_RETURN = "RETURN";
+    public static final String TYPE_RETURN_BASIC = "RETURN_BASIC";
+    public static final String TYPE_RETURN_COMPLEX = "RETURN_COMPLEX";
+    public static final String TYPE_RETURN = TYPE_RETURN_BASIC;
 
-    // Khớp chính xác CHECK constraint của cột status trong QLBHDTnew.sql
     public static final String STATUS_RECEIVED = "RECEIVED";
     public static final String STATUS_PROCESSING = "PROCESSING";
     public static final String STATUS_DONE = "DONE";
@@ -46,11 +46,14 @@ public class WarrantyRequest implements Serializable {
     @Column(name = "tech_staff_id")
     private Integer techStaffId;
 
-    @Column(name = "request_type", nullable = false, length = 10)
+    @Column(name = "request_type", nullable = false, length = 20)
     private String requestType = TYPE_WARRANTY;
 
     @Column(name = "issue_description", nullable = false, length = 500)
     private String issueDescription;
+
+    @Column(name = "resolution_note", length = 500)
+    private String resolutionNote;
 
     @Column(name = "status", nullable = false, length = 20)
     private String status = STATUS_RECEIVED;
@@ -178,6 +181,14 @@ public class WarrantyRequest implements Serializable {
 
     public void setIssueDescription(String issueDescription) {
         this.issueDescription = issueDescription;
+    }
+
+    public String getResolutionNote() {
+        return resolutionNote;
+    }
+
+    public void setResolutionNote(String resolutionNote) {
+        this.resolutionNote = resolutionNote;
     }
 
     public String getStatus() {

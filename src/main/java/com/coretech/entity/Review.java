@@ -40,14 +40,22 @@ public class Review implements Serializable {
     @Column(name = "created_date", nullable = false)
     private LocalDateTime createdDate;
 
-    // Quan hệ chỉ đọc sang Users phục vụ JOIN FETCH trong ReviewDAO
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", insertable = false, updatable = false)
     private User user;
 
-    // Thuộc tính phụ tránh LazyInitializationException khi hiển thị trên JSP
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "product_id", insertable = false, updatable = false)
+    private Product product;
+
     @Transient
     private String reviewerName;
+
+    @Transient
+    private String reviewerUsername;
+
+    @Transient
+    private String productName;
 
     public Review() {
     }
@@ -125,5 +133,29 @@ public class Review implements Serializable {
 
     public void setReviewerName(String reviewerName) {
         this.reviewerName = reviewerName;
+    }
+
+    public Product getProduct() {
+        return product;
+    }
+
+    public void setProduct(Product product) {
+        this.product = product;
+    }
+
+    public String getReviewerUsername() {
+        return reviewerUsername;
+    }
+
+    public void setReviewerUsername(String reviewerUsername) {
+        this.reviewerUsername = reviewerUsername;
+    }
+
+    public String getProductName() {
+        return productName;
+    }
+
+    public void setProductName(String productName) {
+        this.productName = productName;
     }
 }

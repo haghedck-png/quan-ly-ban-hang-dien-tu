@@ -19,7 +19,7 @@
             </c:otherwise>
         </c:choose>
     </title>
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/client.css?v=2">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/client.css?v=6">
 </head>
 <body>
 <jsp:include page="_header.jsp">
@@ -150,13 +150,22 @@
                                     <span class="badge badge-out-of-stock">Hết hàng</span>
                                 </c:otherwise>
                             </c:choose>
-                            <c:if test="${reviewCount > 0}">
-                                <span class="rating-pill">
-                                    <span class="star-glyph" aria-hidden="true">★</span>
-                                    <fmt:formatNumber value="${averageRating}" minFractionDigits="1" maxFractionDigits="1" /> / 5
-                                    (<c:out value="${reviewCount}" /> đánh giá)
+                            <a href="#reviews" class="rating-pill rating-pill-link">
+                                <span class="star-svg-row" aria-hidden="true">
+                                    <c:forEach begin="1" end="5" var="st">
+                                        <svg class="star-svg ${averageRating >= st - 0.25 ? 'is-filled' : ''}" viewBox="0 0 24 24">
+                                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                                        </svg>
+                                    </c:forEach>
                                 </span>
-                            </c:if>
+                                <c:choose>
+                                    <c:when test="${reviewCount > 0}">
+                                        <strong><fmt:formatNumber value="${averageRating}" minFractionDigits="1" maxFractionDigits="1" /></strong> / 5
+                                        (<c:out value="${reviewCount}" /> đánh giá)
+                                    </c:when>
+                                    <c:otherwise>Chưa có đánh giá</c:otherwise>
+                                </c:choose>
+                            </a>
                         </div>
 
                         <h1 id="productDetailTitle" class="detail-title">
@@ -232,8 +241,7 @@
                     </div>
                 </section>
 
-                <!-- Khối Đánh giá từ khách hàng (chỉ đọc ở V1) -->
-                <section class="reviews-card" aria-labelledby="reviewsTitle">
+                <section id="reviews" class="reviews-card" aria-labelledby="reviewsTitle">
                     <div class="reviews-summary">
                         <div>
                             <h2 id="reviewsTitle" class="section-title">Đánh giá từ khách hàng</h2>
@@ -241,20 +249,112 @@
                                 Tổng cộng <c:out value="${reviewCount}" /> lượt đánh giá cho sản phẩm này.
                             </p>
                         </div>
-                        <c:if test="${reviewCount > 0}">
+                        <div class="reviews-score-block">
                             <div class="reviews-score">
-                                <span class="star-glyph" aria-hidden="true">★</span>
                                 <span class="reviews-score-value">
-                                    <fmt:formatNumber value="${averageRating}" minFractionDigits="1" maxFractionDigits="1" />
+                                    <c:choose>
+                                        <c:when test="${reviewCount > 0}">
+                                            <fmt:formatNumber value="${averageRating}" minFractionDigits="1" maxFractionDigits="1" />
+                                        </c:when>
+                                        <c:otherwise>0.0</c:otherwise>
+                                    </c:choose>
                                 </span>
-                                <span class="section-subtitle">/ 5 sao</span>
+                                <span class="section-subtitle">/ 5</span>
                             </div>
-                        </c:if>
+                            <div class="star-svg-row" aria-hidden="true">
+                                <c:forEach begin="1" end="5" var="st">
+                                    <svg class="star-svg star-svg-md ${reviewCount > 0 and averageRating >= st - 0.25 ? 'is-filled' : ''}" viewBox="0 0 24 24">
+                                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                                    </svg>
+                                </c:forEach>
+                            </div>
+                        </div>
                     </div>
+
+                    <c:if test="${not empty reviewSuccess}">
+                        <div class="alert alert-success" role="status">
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                            </svg>
+                            <span><c:out value="${reviewSuccess}" /></span>
+                        </div>
+                    </c:if>
+
+                    <c:if test="${not empty reviewError}">
+                        <div class="alert alert-error" role="alert">
+                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <line x1="12" y1="8" x2="12" y2="12"></line>
+                                <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                            </svg>
+                            <span><c:out value="${reviewError}" /></span>
+                        </div>
+                    </c:if>
+
+                    <c:choose>
+                        <c:when test="${canReview}">
+                            <form method="post" action="${pageContext.request.contextPath}/reviews" class="review-form-box">
+                                <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
+                                <input type="hidden" name="productId" value="<c:out value='${product.productId}' />">
+
+                                <div class="review-form-head">
+                                    <h3 class="review-form-title">Viết đánh giá của bạn</h3>
+                                    <span class="review-form-sub">Chỉ dành cho khách hàng đã mua sản phẩm này</span>
+                                </div>
+
+                                <div class="review-rating-field">
+                                    <span class="form-label">Đánh giá của bạn</span>
+                                    <div id="starRatingPicker" class="star-picker" role="radiogroup" aria-label="Chọn số sao từ 1 đến 5">
+                                        <c:forEach begin="1" end="5" var="st">
+                                            <label class="star-picker-btn ${st <= 5 ? 'is-filled' : ''}" data-value="<c:out value='${st}' />">
+                                                <input type="radio"
+                                                       name="rating"
+                                                       value="<c:out value='${st}' />"
+                                                       class="sr-only"
+                                                       <c:if test="${st == 5}">checked</c:if>>
+                                                <svg class="star-svg star-svg-lg" viewBox="0 0 24 24" aria-hidden="true">
+                                                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                                                </svg>
+                                                <span class="sr-only"><c:out value="${st}" /> sao</span>
+                                            </label>
+                                        </c:forEach>
+                                        <span id="starRatingText" class="star-picker-label">5/5 - Rất hài lòng</span>
+                                    </div>
+                                </div>
+
+                                <div class="review-comment-field">
+                                    <div class="review-label-row">
+                                        <label for="reviewCommentInput" class="form-label">Nhận xét chi tiết</label>
+                                        <span id="reviewCharCount" class="review-char-count">0 / 500</span>
+                                    </div>
+                                    <textarea id="reviewCommentInput"
+                                              name="comment"
+                                              class="form-control review-textarea"
+                                              rows="3"
+                                              maxlength="500"
+                                              required
+                                              placeholder="Chia sẻ cảm nhận thực tế về chất lượng, hiệu năng và đóng gói sản phẩm..."></textarea>
+                                </div>
+
+                                <div class="review-form-actions">
+                                    <button type="submit" class="btn btn-primary">Gửi đánh giá</button>
+                                </div>
+                            </form>
+                        </c:when>
+                        <c:when test="${not empty sessionScope.currentUser and hasReviewed}">
+                            <p class="review-eligibility-note">Bạn đã đánh giá sản phẩm này. Cảm ơn bạn đã đóng góp nhận xét!</p>
+                        </c:when>
+                        <c:otherwise>
+                            <p class="review-eligibility-note">Đăng nhập và hoàn tất mua sản phẩm này để gửi đánh giá.</p>
+                        </c:otherwise>
+                    </c:choose>
 
                     <c:choose>
                         <c:when test="${empty reviews}">
-                            <p class="section-subtitle">Chưa có đánh giá nào cho sản phẩm này.</p>
+                            <div class="review-empty-box">
+                                <p>Chưa có đánh giá nào cho sản phẩm này. Hãy là người đầu tiên chia sẻ trải nghiệm sau khi mua hàng.</p>
+                            </div>
                         </c:when>
                         <c:otherwise>
                             <div class="reviews-list">
@@ -271,8 +371,14 @@
                                             </c:if>
                                         </div>
                                         <div class="review-stars" aria-label="Đánh giá <c:out value='${rv.rating}' /> trên 5 sao">
-                                            <span class="star-glyph" aria-hidden="true">★</span>
-                                            <span><c:out value="${rv.rating}" /> / 5</span>
+                                            <span class="star-svg-row" aria-hidden="true">
+                                                <c:forEach begin="1" end="5" var="st">
+                                                    <svg class="star-svg ${rv.rating >= st ? 'is-filled' : ''}" viewBox="0 0 24 24">
+                                                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                                                    </svg>
+                                                </c:forEach>
+                                            </span>
+                                            <span class="review-rating-num"><c:out value="${rv.rating}" /> / 5</span>
                                         </div>
                                         <c:if test="${not empty rv.comment}">
                                             <p class="review-comment">
@@ -374,6 +480,7 @@
     </div>
 </main>
 
+<script src="${pageContext.request.contextPath}/assets/js/reviews.js?v=1" defer></script>
 <jsp:include page="_footer.jsp" />
 </body>
 </html>

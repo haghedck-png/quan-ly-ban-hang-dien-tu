@@ -43,5 +43,9 @@
         <url-pattern>/profile/*</url-pattern>
         <url-pattern>/orders</url-pattern>
         <url-pattern>/orders/*</url-pattern>
+        <url-pattern>/reviews</url-pattern>
+        <url-pattern>/reviews/*</url-pattern>
+        <url-pattern>/warranty-requests</url-pattern>
+        <url-pattern>/warranty-requests/*</url-pattern>
     </filter-mapping>
 </web-app>
