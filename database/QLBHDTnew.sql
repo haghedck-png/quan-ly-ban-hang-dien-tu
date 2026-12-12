@@ -65,6 +65,7 @@ CREATE TABLE Products (
     price          DECIMAL(12,0) NOT NULL CHECK (price >= 0),
     stock_quantity INT NOT NULL DEFAULT 0 CHECK (stock_quantity >= 0),
     is_available   BIT NOT NULL DEFAULT 1,      -- 1: đang bán, 0: ngừng bán/ẩn
+    image_url      NVARCHAR(500) NULL,          -- đường dẫn hình ảnh sản phẩm
     CONSTRAINT FK_Products_Categories FOREIGN KEY (category_id) REFERENCES Categories(category_id)
 );
 

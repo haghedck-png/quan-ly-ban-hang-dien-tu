@@ -119,7 +119,7 @@ class ProductDAOTest {
         String updatedName = "Sản phẩm cập nhật " + suffix;
 
         try {
-            // 1. Insert sản phẩm tạm vào danh mục Điện thoại (id=1)
+            // 1. Insert sản phẩm tạm vào danh mục Điện thoại (id=1) kèm imageUrl
             Product draft = new Product();
             draft.setCategoryId(1);
             draft.setProductName("  " + initialName + "  ");
@@ -127,6 +127,7 @@ class ProductDAOTest {
             draft.setPrice(new BigDecimal("12500000"));
             draft.setStockQuantity(10);
             draft.setAvailable(true);
+            draft.setImageUrl("  /assets/images/products/default-product.svg  ");
 
             newId = productDAO.insert(draft);
             assertTrue(newId > 0, "insert phải trả về product_id tự tăng > 0");
@@ -138,16 +139,22 @@ class ProductDAOTest {
             assertEquals(0, new BigDecimal("12500000").compareTo(created.getPrice()));
             assertEquals(10, created.getStockQuantity());
             assertTrue(created.isAvailable());
+            assertEquals("/assets/images/products/default-product.svg", created.getImageUrl());
             assertEquals(1, created.getCategoryId());
             assertEquals("Điện thoại", created.getCategoryName());
 
-            // 2. Update đổi tên, giá, tồn kho và chuyển sang danh mục Laptop gaming (id=9)
+            Product publicCreated = productDAO.findPublicById(newId);
+            assertNotNull(publicCreated);
+            assertEquals("/assets/images/products/default-product.svg", publicCreated.getImageUrl());
+
+            // 2. Update đổi tên, giá, tồn kho, chuyển danh mục và xóa imageUrl (trống -> null)
             created.setCategoryId(9);
             created.setProductName(updatedName);
             created.setSpecs("Core i7 | RTX 4060");
             created.setPrice(new BigDecimal("29990000"));
             created.setStockQuantity(5);
             created.setAvailable(true);
+            created.setImageUrl("   ");
             assertTrue(productDAO.update(created), "update phải trả về true");
 
             Product updated = productDAO.findById(newId);
@@ -156,6 +163,7 @@ class ProductDAOTest {
             assertEquals("Core i7 | RTX 4060", updated.getSpecs());
             assertEquals(0, new BigDecimal("29990000").compareTo(updated.getPrice()));
             assertEquals(5, updated.getStockQuantity());
+            assertNull(updated.getImageUrl(), "imageUrl chỉ có khoảng trắng phải lưu thành null");
             assertEquals(9, updated.getCategoryId());
             assertEquals("Laptop gaming", updated.getCategoryName());
 

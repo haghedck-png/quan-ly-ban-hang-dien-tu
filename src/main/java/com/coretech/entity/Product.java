@@ -43,6 +43,9 @@ public class Product implements Serializable {
     @Column(name = "is_available", nullable = false)
     private boolean isAvailable = true;
 
+    @Column(name = "image_url", length = 500)
+    private String imageUrl;
+
     // Quan hệ chỉ đọc sang Categories phục vụ JPQL, không xung đột cột category_id
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id", insertable = false, updatable = false)
@@ -129,6 +132,14 @@ public class Product implements Serializable {
 
     public void setAvailable(boolean isAvailable) {
         this.isAvailable = isAvailable;
+    }
+
+    public String getImageUrl() {
+        return imageUrl;
+    }
+
+    public void setImageUrl(String imageUrl) {
+        this.imageUrl = imageUrl;
     }
 
     public Category getCategory() {

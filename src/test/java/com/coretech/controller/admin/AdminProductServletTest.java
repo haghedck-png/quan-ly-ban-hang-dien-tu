@@ -9,6 +9,7 @@ import jakarta.persistence.RollbackException;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
@@ -366,6 +367,121 @@ class AdminProductServletTest {
         assertEquals("Hệ thống đang bận hoặc có lỗi dữ liệu, vui lòng thử lại sau.", hDelete.reqAttrs.get("error"));
     }
 
+    @Test
+    void validateImageUrl_hopLeDeTrongChanSchemeNguyHiemVaChanQua500KyTu() throws Exception {
+        // 1. Kiểm tra trực tiếp hàm validateImageUrl & normalizeImageUrl
+        assertNull(AdminProductServlet.validateImageUrl(null));
+        assertNull(AdminProductServlet.validateImageUrl(""));
+        assertNull(AdminProductServlet.validateImageUrl("   "));
+        assertNull(AdminProductServlet.normalizeImageUrl("   "));
+        assertEquals("https://cdn.coretech.vn/img/iphone15.jpg",
+                AdminProductServlet.normalizeImageUrl("  https://cdn.coretech.vn/img/iphone15.jpg  "));
+
+        assertNull(AdminProductServlet.validateImageUrl("https://cdn.coretech.vn/img/p1.png"));
+        assertNull(AdminProductServlet.validateImageUrl("http://cdn.coretech.vn/img/p1.jpg"));
+        assertNull(AdminProductServlet.validateImageUrl("/assets/images/products/default-product.svg"));
+
+        // Chặn các scheme nguy hiểm & path traversal
+        for (String badUrl : List.of(
+                "javascript:alert(1)",
+                "JAVASCRIPT:alert(1)",
+                "data:text/html,<script>alert(1)</script>",
+                "data:image/svg+xml;base64,PHN2Zz4=",
+                "vbscript:msgbox(1)",
+                "//evil.example/xss.png",
+                "/assets/images/../secret.png",
+                "https://")) {
+            assertEquals(AdminProductServlet.IMAGE_URL_INVALID_MESSAGE,
+                    AdminProductServlet.validateImageUrl(badUrl),
+                    "Phải chặn URL nguy hiểm/không hợp lệ: " + badUrl);
+        }
+
+        // Chặn chuỗi dài > 500 ký tự (chấp nhận đúng 500 ký tự)
+        String exact500 = "https://cdn.example.com/" + "a".repeat(500 - "https://cdn.example.com/".length());
+        assertEquals(500, exact500.length());
+        assertNull(AdminProductServlet.validateImageUrl(exact500));
+
+        String over500 = exact500 + "b";
+        assertEquals(501, over500.length());
+        assertEquals(AdminProductServlet.IMAGE_URL_TOO_LONG_MESSAGE,
+                AdminProductServlet.validateImageUrl(over500));
+
+        // 2. Kiểm tra qua doPost (create & update): hợp lệ, để trống thành null, và PRG redirect khi không hợp lệ
+        StubProductDAO pDao = new StubProductDAO();
+        StubCategoryDAO cDao = new StubCategoryDAO();
+        cDao.byId.put(1, new Category(1, null, "Điện thoại"));
+        Product existing = new Product(20, 1, "iPhone 15", "Chip A16", new BigDecimal("22000000"), 10, true);
+        existing.setImageUrl("https://cdn.coretech.vn/old.png");
+        pDao.byId.put(20, existing);
+
+        // doGet edit nạp sẵn formImageUrl
+        ServletHarness hEdit = new ServletHarness("/QLBHDT", Map.of("action", "edit", "id", "20"));
+        new AdminProductServlet(pDao, cDao).doGet(hEdit.request, hEdit.response);
+        assertEquals("https://cdn.coretech.vn/old.png", hEdit.reqAttrs.get("formImageUrl"));
+
+        // Create với link https:// hợp lệ (có khoảng trắng hai đầu)
+        Map<String, String> pValidHttps = validCreateParams();
+        pValidHttps.put("imageUrl", "  https://cdn.coretech.vn/products/p1.webp  ");
+        ServletHarness hValid = new ServletHarness("/QLBHDT", pValidHttps);
+        new AdminProductServlet(pDao, cDao).doPost(hValid.request, hValid.response);
+        assertEquals("/QLBHDT/admin/products?message=created", hValid.redirectedTo.get());
+        assertNotNull(pDao.insertedProduct);
+        assertEquals("https://cdn.coretech.vn/products/p1.webp", pDao.insertedProduct.getImageUrl());
+
+        // Create để trống imageUrl -> lưu null
+        pDao.insertedProduct = null;
+        Map<String, String> pEmptyImg = validCreateParams();
+        pEmptyImg.put("imageUrl", "    ");
+        ServletHarness hEmpty = new ServletHarness("/QLBHDT", pEmptyImg);
+        new AdminProductServlet(pDao, cDao).doPost(hEmpty.request, hEmpty.response);
+        assertEquals("/QLBHDT/admin/products?message=created", hEmpty.redirectedTo.get());
+        assertNotNull(pDao.insertedProduct);
+        assertNull(pDao.insertedProduct.getImageUrl());
+
+        // Create với javascript:alert(1) -> bị chặn, PRG redirect + flash error tiếng Việt
+        pDao.insertedProduct = null;
+        Map<String, String> pJs = validCreateParams();
+        pJs.put("imageUrl", "javascript:alert(1)");
+        ServletHarness hJs = new ServletHarness("/QLBHDT", pJs);
+        new AdminProductServlet(pDao, cDao).doPost(hJs.request, hJs.response);
+        assertEquals("/QLBHDT/admin/products?error=invalid_image_url", hJs.redirectedTo.get());
+        assertEquals(AdminProductServlet.IMAGE_URL_INVALID_MESSAGE,
+                hJs.sessionAttrs.get(AdminProductServlet.SESSION_FLASH_ERROR_KEY));
+        assertNull(pDao.insertedProduct);
+
+        // Update với data:text/html,... -> bị chặn, PRG redirect về đúng trang edit + flash error
+        Map<String, String> pData = validCreateParams();
+        pData.put("action", "update");
+        pData.put("product_id", "20");
+        pData.put("imageUrl", "data:text/html,<script>alert(1)</script>");
+        ServletHarness hData = new ServletHarness("/QLBHDT", pData);
+        new AdminProductServlet(pDao, cDao).doPost(hData.request, hData.response);
+        assertEquals("/QLBHDT/admin/products?action=edit&id=20&error=invalid_image_url", hData.redirectedTo.get());
+        assertEquals(AdminProductServlet.IMAGE_URL_INVALID_MESSAGE,
+                hData.sessionAttrs.get(AdminProductServlet.SESSION_FLASH_ERROR_KEY));
+        assertNull(pDao.updatedProduct);
+
+        // Update với URL > 500 ký tự -> bị chặn, PRG redirect + thông báo quá dài
+        Map<String, String> pOver = validCreateParams();
+        pOver.put("action", "update");
+        pOver.put("product_id", "20");
+        pOver.put("imageUrl", over500);
+        ServletHarness hOver = new ServletHarness("/QLBHDT", pOver);
+        new AdminProductServlet(pDao, cDao).doPost(hOver.request, hOver.response);
+        assertEquals("/QLBHDT/admin/products?action=edit&id=20&error=invalid_image_url", hOver.redirectedTo.get());
+        assertEquals(AdminProductServlet.IMAGE_URL_TOO_LONG_MESSAGE,
+                hOver.sessionAttrs.get(AdminProductServlet.SESSION_FLASH_ERROR_KEY));
+        assertNull(pDao.updatedProduct);
+
+        // doGet sau redirect tiêu thụ flash error từ session và xóa khỏi session
+        ServletHarness hAfterPrg = new ServletHarness("/QLBHDT", Map.of("error", "invalid_image_url"));
+        hAfterPrg.sessionAttrs.put(AdminProductServlet.SESSION_FLASH_ERROR_KEY,
+                AdminProductServlet.IMAGE_URL_TOO_LONG_MESSAGE);
+        new AdminProductServlet(pDao, cDao).doGet(hAfterPrg.request, hAfterPrg.response);
+        assertEquals(AdminProductServlet.IMAGE_URL_TOO_LONG_MESSAGE, hAfterPrg.reqAttrs.get("error"));
+        assertNull(hAfterPrg.sessionAttrs.get(AdminProductServlet.SESSION_FLASH_ERROR_KEY));
+    }
+
     private Map<String, String> validCreateParams() {
         Map<String, String> params = new HashMap<>();
         params.put("action", "create");
@@ -497,12 +613,32 @@ class AdminProductServletTest {
 
     private static class ServletHarness {
         final Map<String, Object> reqAttrs = new HashMap<>();
+        final Map<String, Object> sessionAttrs = new HashMap<>();
         final AtomicReference<String> forwardedTo = new AtomicReference<>();
         final AtomicReference<String> redirectedTo = new AtomicReference<>();
+        final HttpSession session;
         final HttpServletRequest request;
         final HttpServletResponse response;
 
         ServletHarness(String contextPath, Map<String, String> params) {
+            this.session = (HttpSession) Proxy.newProxyInstance(
+                    HttpSession.class.getClassLoader(),
+                    new Class<?>[]{HttpSession.class},
+                    (proxy, method, args) -> {
+                        switch (method.getName()) {
+                            case "getAttribute":
+                                return sessionAttrs.get(args[0]);
+                            case "setAttribute":
+                                sessionAttrs.put((String) args[0], args[1]);
+                                return null;
+                            case "removeAttribute":
+                                sessionAttrs.remove(args[0]);
+                                return null;
+                            default:
+                                return null;
+                        }
+                    });
+
             this.request = (HttpServletRequest) Proxy.newProxyInstance(
                     HttpServletRequest.class.getClassLoader(),
                     new Class<?>[]{HttpServletRequest.class},
@@ -517,6 +653,8 @@ class AdminProductServletTest {
                                 return null;
                             case "getAttribute":
                                 return reqAttrs.get(args[0]);
+                            case "getSession":
+                                return session;
                             case "getRequestDispatcher":
                                 String target = (String) args[0];
                                 return Proxy.newProxyInstance(

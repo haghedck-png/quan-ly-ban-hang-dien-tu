@@ -1,15 +1,17 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <fmt:setLocale value="vi_VN" />
 <c:set var="isEdit" value="${formMode == 'edit'}" />
+<c:url var="defaultProductImg" value="/assets/images/products/default-product.svg" />
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CoreTech - Quản lý sản phẩm</title>
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=2">
 </head>
 <body>
 <div class="admin-layout">
@@ -222,6 +224,51 @@
                             <div id="specsHint" class="field-hint">Tùy chọn, tối đa 500 ký tự.</div>
                         </div>
 
+                        <c:set var="formImageLower" value="${fn:toLowerCase(formImageUrl)}" />
+                        <c:choose>
+                            <c:when test="${not empty formImageUrl and (fn:startsWith(formImageLower, 'https://') or fn:startsWith(formImageLower, 'http://'))}">
+                                <c:set var="previewImgSrc" value="${formImageUrl}" />
+                            </c:when>
+                            <c:when test="${not empty formImageUrl and fn:startsWith(formImageUrl, '/assets/images/')}">
+                                <c:url var="previewImgSrc" value="${formImageUrl}" />
+                            </c:when>
+                            <c:otherwise>
+                                <c:set var="previewImgSrc" value="${defaultProductImg}" />
+                            </c:otherwise>
+                        </c:choose>
+                        <div class="form-group">
+                            <label for="imageUrl" class="form-label">Link hình ảnh (URL)</label>
+                            <input type="text"
+                                   id="imageUrl"
+                                   name="imageUrl"
+                                   class="form-control"
+                                   maxlength="500"
+                                   autocomplete="off"
+                                   placeholder="https://... hoặc /assets/images/products/..."
+                                   aria-describedby="imageUrlHint imageUrlError"
+                                   aria-invalid="false"
+                                   value="<c:out value='${formImageUrl}' />">
+                            <div id="imageUrlError" class="field-error" role="alert" aria-live="polite"></div>
+                            <div id="imageUrlHint" class="field-hint">Tùy chọn (tối đa 500 ký tự). Chỉ chấp nhận link https://, http:// hoặc /assets/images/. Để trống sẽ dùng ảnh mặc định.</div>
+                            <div class="image-preview-card" aria-label="Xem trước hình ảnh sản phẩm">
+                                <div class="image-preview-frame">
+                                    <img id="imageUrlPreview"
+                                         src="<c:out value='${previewImgSrc}' />"
+                                         alt="<c:out value='${not empty formProductName ? formProductName : "Xem trước ảnh sản phẩm"}' />"
+                                         class="image-preview-img"
+                                         referrerpolicy="no-referrer"
+                                         loading="lazy"
+                                         onerror="this.onerror=null;this.src='<c:out value="${defaultProductImg}" />';">
+                                </div>
+                                <div class="image-preview-meta">
+                                    <span class="image-preview-title">Xem trước hình ảnh</span>
+                                    <span id="imagePreviewStatus" class="image-preview-status">
+                                        <c:out value="${not empty formImageUrl ? 'Đang hiển thị ảnh từ đường dẫn đã nhập.' : 'Đang dùng ảnh mặc định CoreTech.'}" />
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="form-group">
                             <label class="checkbox-row" for="is_available">
                                 <input type="checkbox"
@@ -262,6 +309,7 @@
                         <thead>
                         <tr>
                             <th scope="col">ID</th>
+                            <th scope="col">Ảnh</th>
                             <th scope="col">Sản phẩm</th>
                             <th scope="col">Danh mục</th>
                             <th scope="col">Giá bán</th>
@@ -274,15 +322,37 @@
                         <c:choose>
                             <c:when test="${empty products}">
                                 <tr>
-                                    <td colspan="7" class="empty-state">
+                                    <td colspan="8" class="empty-state">
                                         Không tìm thấy sản phẩm phù hợp với điều kiện lọc hiện tại.
                                     </td>
                                 </tr>
                             </c:when>
                             <c:otherwise>
                                 <c:forEach var="p" items="${products}">
+                                    <c:set var="pImgLower" value="${fn:toLowerCase(p.imageUrl)}" />
+                                    <c:choose>
+                                        <c:when test="${not empty p.imageUrl and (fn:startsWith(pImgLower, 'https://') or fn:startsWith(pImgLower, 'http://'))}">
+                                            <c:set var="prodImgSrc" value="${p.imageUrl}" />
+                                        </c:when>
+                                        <c:when test="${not empty p.imageUrl and fn:startsWith(p.imageUrl, '/assets/')}">
+                                            <c:url var="prodImgSrc" value="${p.imageUrl}" />
+                                        </c:when>
+                                        <c:otherwise>
+                                            <c:set var="prodImgSrc" value="${defaultProductImg}" />
+                                        </c:otherwise>
+                                    </c:choose>
                                     <tr class="${isEdit and p.productId == formProductId ? 'is-editing' : ''}">
                                         <td class="col-id">#<c:out value="${p.productId}" /></td>
+                                        <td class="col-thumb">
+                                            <div class="admin-prod-thumb-wrap">
+                                                <img src="<c:out value='${prodImgSrc}' />"
+                                                     alt="<c:out value='${p.productName}' />"
+                                                     class="admin-prod-thumb"
+                                                     referrerpolicy="no-referrer"
+                                                     loading="lazy"
+                                                     onerror="this.onerror=null;this.src='<c:out value="${defaultProductImg}" />';">
+                                            </div>
+                                        </td>
                                         <td class="product-cell">
                                             <div class="product-name">
                                                 <c:out value="${p.productName}" />
@@ -457,13 +527,20 @@
         var priceInput = document.getElementById('price');
         var stockInput = document.getElementById('stock_quantity');
         var specsInput = document.getElementById('specs');
+        var imageUrlInput = document.getElementById('imageUrl');
+        var imagePreview = document.getElementById('imageUrlPreview');
+        var imagePreviewStatus = document.getElementById('imagePreviewStatus');
 
         var nameError = document.getElementById('productNameError');
         var categoryError = document.getElementById('categoryIdError');
         var priceError = document.getElementById('priceError');
         var stockError = document.getElementById('stockError');
         var specsError = document.getElementById('specsError');
+        var imageUrlError = document.getElementById('imageUrlError');
         var serverErrorAlert = document.getElementById('serverErrorAlert');
+
+        var contextPath = '<c:out value="${pageContext.request.contextPath}" />';
+        var defaultImgUrl = '<c:out value="${defaultProductImg}" />';
 
         if (serverErrorAlert) {
             serverErrorAlert.focus();
@@ -526,6 +603,57 @@
             return setFieldError(specsInput, specsError, '');
         }
 
+        function isAllowedImageUrl(val) {
+            if (!val) return true;
+            if (val.length > 500) return false;
+            if (/[\s"'<>]/.test(val)) return false;
+            var lower = val.toLowerCase();
+            if (lower.indexOf('https://') === 0 && val.length > 8) return true;
+            if (lower.indexOf('http://') === 0 && val.length > 7) return true;
+            if (val.indexOf('/assets/images/') === 0 && val.length > 15 && val.indexOf('..') === -1 && val.indexOf('\\') === -1) {
+                return true;
+            }
+            return false;
+        }
+
+        function validateImageUrl() {
+            if (!imageUrlInput) return true;
+            var val = imageUrlInput.value.trim();
+            if (val.length > 500) {
+                return setFieldError(imageUrlInput, imageUrlError, 'Link hình ảnh tối đa 500 ký tự.');
+            }
+            if (val.length > 0 && !isAllowedImageUrl(val)) {
+                return setFieldError(imageUrlInput, imageUrlError,
+                    'Link hình ảnh không hợp lệ. Chỉ chấp nhận URL bắt đầu bằng https://, http:// hoặc /assets/images/.');
+            }
+            return setFieldError(imageUrlInput, imageUrlError, '');
+        }
+
+        function updateImagePreview() {
+            if (!imageUrlInput || !imagePreview) return;
+            var val = imageUrlInput.value.trim();
+            if (!val) {
+                imagePreview.onerror = null;
+                imagePreview.src = defaultImgUrl;
+                if (imagePreviewStatus) imagePreviewStatus.textContent = 'Đang dùng ảnh mặc định CoreTech.';
+                return;
+            }
+            if (!isAllowedImageUrl(val)) {
+                imagePreview.onerror = null;
+                imagePreview.src = defaultImgUrl;
+                if (imagePreviewStatus) imagePreviewStatus.textContent = 'Link không hợp lệ — lùi về ảnh mặc định.';
+                return;
+            }
+            var resolved = val.indexOf('/assets/images/') === 0 ? (contextPath + val) : val;
+            imagePreview.onerror = function () {
+                imagePreview.onerror = null;
+                imagePreview.src = defaultImgUrl;
+                if (imagePreviewStatus) imagePreviewStatus.textContent = 'Không tải được ảnh từ URL — đang hiển thị ảnh mặc định.';
+            };
+            imagePreview.src = resolved;
+            if (imagePreviewStatus) imagePreviewStatus.textContent = 'Đang xem trước ảnh từ đường dẫn đã nhập.';
+        }
+
         if (form) {
             nameInput.addEventListener('input', function () {
                 if (nameInput.classList.contains('is-invalid')) validateName();
@@ -542,6 +670,12 @@
             specsInput.addEventListener('input', function () {
                 if (specsInput.classList.contains('is-invalid')) validateSpecs();
             });
+            if (imageUrlInput) {
+                imageUrlInput.addEventListener('input', function () {
+                    updateImagePreview();
+                    if (imageUrlInput.classList.contains('is-invalid')) validateImageUrl();
+                });
+            }
 
             form.addEventListener('submit', function (event) {
                 var okName = validateName();
@@ -549,14 +683,16 @@
                 var okPrice = validatePrice();
                 var okStock = validateStock();
                 var okSpecs = validateSpecs();
+                var okImage = validateImageUrl();
 
-                if (!okName || !okCat || !okPrice || !okStock || !okSpecs) {
+                if (!okName || !okCat || !okPrice || !okStock || !okSpecs || !okImage) {
                     event.preventDefault();
                     if (!okName) nameInput.focus();
                     else if (!okCat) categoryInput.focus();
                     else if (!okPrice) priceInput.focus();
                     else if (!okStock) stockInput.focus();
-                    else specsInput.focus();
+                    else if (!okSpecs) specsInput.focus();
+                    else if (imageUrlInput) imageUrlInput.focus();
                 }
             });
         }

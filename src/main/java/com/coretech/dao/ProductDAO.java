@@ -18,7 +18,7 @@ public class ProductDAO {
 
     private static final String SELECT_PRODUCT_COLUMNS =
             "SELECT p.product_id, p.category_id, p.product_name, p.specs, p.price, "
-          + "       p.stock_quantity, p.is_available, c.category_name, "
+          + "       p.stock_quantity, p.is_available, p.image_url, c.category_name, "
           + "       (SELECT COUNT(*) FROM OrderDetails od WHERE od.product_id = p.product_id) AS order_detail_count, "
           + "       (SELECT COUNT(*) FROM Reviews rv WHERE rv.product_id = p.product_id) AS review_count, "
           + "       (SELECT COUNT(*) FROM StockReceiptDetails srd WHERE srd.product_id = p.product_id) AS stock_receipt_detail_count "
@@ -27,7 +27,7 @@ public class ProductDAO {
 
     private static final String SELECT_PUBLIC_COLUMNS =
             "SELECT p.product_id, p.category_id, p.product_name, p.specs, p.price, "
-          + "       p.stock_quantity, p.is_available, c.category_name "
+          + "       p.stock_quantity, p.is_available, p.image_url, c.category_name "
           + "FROM Products p "
           + "LEFT JOIN Categories c ON p.category_id = c.category_id ";
 
@@ -150,6 +150,7 @@ public class ProductDAO {
                 product.setProductName(product.getProductName().trim());
             }
             product.setSpecs(normalizeNullableText(product.getSpecs()));
+            product.setImageUrl(normalizeNullableText(product.getImageUrl()));
             em.persist(product);
             tx.commit();
             return product.getProductId() > 0 ? product.getProductId() : -1;
@@ -183,6 +184,7 @@ public class ProductDAO {
             managed.setPrice(product.getPrice());
             managed.setStockQuantity(product.getStockQuantity());
             managed.setAvailable(product.isAvailable());
+            managed.setImageUrl(normalizeNullableText(product.getImageUrl()));
             tx.commit();
             return true;
         } catch (RuntimeException e) {
@@ -397,7 +399,8 @@ public class ProductDAO {
         p.setPrice(toBigDecimal(row[4]));
         p.setStockQuantity(((Number) row[5]).intValue());
         p.setAvailable(toBoolean(row[6]));
-        p.setCategoryName((String) row[7]);
+        p.setImageUrl((String) row[7]);
+        p.setCategoryName((String) row[8]);
         return p;
     }
 
@@ -466,10 +469,11 @@ public class ProductDAO {
         p.setPrice(toBigDecimal(row[4]));
         p.setStockQuantity(((Number) row[5]).intValue());
         p.setAvailable(toBoolean(row[6]));
-        p.setCategoryName((String) row[7]);
-        p.setOrderDetailCount(((Number) row[8]).intValue());
-        p.setReviewCount(((Number) row[9]).intValue());
-        p.setStockReceiptDetailCount(((Number) row[10]).intValue());
+        p.setImageUrl((String) row[7]);
+        p.setCategoryName((String) row[8]);
+        p.setOrderDetailCount(((Number) row[9]).intValue());
+        p.setReviewCount(((Number) row[10]).intValue());
+        p.setStockReceiptDetailCount(((Number) row[11]).intValue());
         return p;
     }
 

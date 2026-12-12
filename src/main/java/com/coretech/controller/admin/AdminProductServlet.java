@@ -9,6 +9,7 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
 import java.math.BigDecimal;
@@ -31,6 +32,13 @@ public class AdminProductServlet extends HttpServlet {
     private static final int SQL_SERVER_FK_VIOLATION = 547;
     private static final int SQL_SERVER_UNIQUE_KEY = 2627;
     private static final int SQL_SERVER_UNIQUE_INDEX = 2601;
+
+    public static final int MAX_IMAGE_URL_LENGTH = 500;
+    public static final String SESSION_FLASH_ERROR_KEY = "adminProductFlashError";
+    public static final String IMAGE_URL_TOO_LONG_MESSAGE =
+            "Link hình ảnh tối đa 500 ký tự.";
+    public static final String IMAGE_URL_INVALID_MESSAGE =
+            "Link hình ảnh không hợp lệ. Chỉ chấp nhận URL bắt đầu bằng https://, http:// hoặc /assets/images/.";
 
     private static final String PRODUCTS_VIEW = "/WEB-INF/views/admin/products.jsp";
     private static final String SYSTEM_ERROR_MESSAGE =
@@ -56,6 +64,7 @@ public class AdminProductServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        consumeFlashError(request);
         String action = trimParam(request.getParameter("action"));
         request.setAttribute("formMode", "create");
         request.setAttribute("formIsAvailable", true);
@@ -77,6 +86,10 @@ public class AdminProductServlet extends HttpServlet {
                     request.setAttribute("error", SYSTEM_ERROR_MESSAGE);
                 }
             }
+        }
+
+        if (request.getAttribute("error") == null && "invalid_image_url".equals(request.getParameter("error"))) {
+            request.setAttribute("error", IMAGE_URL_INVALID_MESSAGE);
         }
 
         loadListAndForward(request, response);
@@ -110,12 +123,13 @@ public class AdminProductServlet extends HttpServlet {
         String specsRaw = trimParam(request.getParameter("specs"));
         String priceRaw = trimParam(request.getParameter("price"));
         String stockRaw = trimParam(request.getParameter("stock_quantity"));
+        String imageUrlRaw = readImageUrlParam(request);
         boolean isAvailable = parseCheckbox(request.getParameter("is_available"));
 
         try {
             Product validProduct = validateProductFields(
                     request, response, "create", null,
-                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, isAvailable);
+                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, imageUrlRaw, isAvailable);
             if (validProduct == null) {
                 return;
             }
@@ -123,7 +137,7 @@ public class AdminProductServlet extends HttpServlet {
             int newId = productDAO.insert(validProduct);
             if (newId <= 0) {
                 forwardFormError(request, response, "create", null,
-                        categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, isAvailable,
+                        categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, imageUrlRaw, isAvailable,
                         SYSTEM_ERROR_MESSAGE);
                 return;
             }
@@ -133,7 +147,7 @@ public class AdminProductServlet extends HttpServlet {
             LOGGER.log(Level.SEVERE, "Loi CSDL tai AdminProductServlet (create)", e);
             String msg = isSqlUniqueViolation(e) ? DUPLICATE_NAME_MESSAGE : SYSTEM_ERROR_MESSAGE;
             forwardFormError(request, response, "create", null,
-                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, isAvailable, msg);
+                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, imageUrlRaw, isAvailable, msg);
         }
     }
 
@@ -145,6 +159,7 @@ public class AdminProductServlet extends HttpServlet {
         String specsRaw = trimParam(request.getParameter("specs"));
         String priceRaw = trimParam(request.getParameter("price"));
         String stockRaw = trimParam(request.getParameter("stock_quantity"));
+        String imageUrlRaw = readImageUrlParam(request);
         boolean isAvailable = parseCheckbox(request.getParameter("is_available"));
 
         Integer productId = parsePositiveInt(productIdRaw);
@@ -168,7 +183,7 @@ public class AdminProductServlet extends HttpServlet {
 
             Product validProduct = validateProductFields(
                     request, response, "edit", productId,
-                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, isAvailable);
+                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, imageUrlRaw, isAvailable);
             if (validProduct == null) {
                 return;
             }
@@ -188,7 +203,7 @@ public class AdminProductServlet extends HttpServlet {
             LOGGER.log(Level.SEVERE, "Loi CSDL tai AdminProductServlet (update)", e);
             String msg = isSqlUniqueViolation(e) ? DUPLICATE_NAME_MESSAGE : SYSTEM_ERROR_MESSAGE;
             forwardFormError(request, response, "edit", productId,
-                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, isAvailable, msg);
+                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, imageUrlRaw, isAvailable, msg);
         }
     }
 
@@ -278,12 +293,20 @@ public class AdminProductServlet extends HttpServlet {
     private Product validateProductFields(HttpServletRequest request, HttpServletResponse response,
                                           String formMode, Integer excludeProductId,
                                           String categoryIdRaw, String productName, String specsRaw,
-                                          String priceRaw, String stockRaw, boolean isAvailable)
+                                          String priceRaw, String stockRaw, String imageUrlRaw,
+                                          boolean isAvailable)
             throws ServletException, IOException {
+        // 0. Kiểm tra link hình ảnh sớm: chặn scheme nguy hiểm (javascript:, data:, vbscript:) & độ dài > 500 qua PRG redirect
+        String imageUrlError = validateImageUrl(imageUrlRaw);
+        if (imageUrlError != null) {
+            redirectImageUrlError(request, response, formMode, excludeProductId, imageUrlError);
+            return null;
+        }
+
         // 1. Validate tên sản phẩm (2–200 ký tự)
         if (productName.length() < 2 || productName.length() > 200) {
             forwardFormError(request, response, formMode, excludeProductId,
-                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, isAvailable,
+                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, imageUrlRaw, isAvailable,
                     "Tên sản phẩm phải từ 2 đến 200 ký tự.");
             return null;
         }
@@ -292,7 +315,7 @@ public class AdminProductServlet extends HttpServlet {
         Integer categoryId = parsePositiveInt(categoryIdRaw);
         if (categoryId == null || categoryDAO.findById(categoryId) == null) {
             forwardFormError(request, response, formMode, excludeProductId,
-                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, isAvailable,
+                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, imageUrlRaw, isAvailable,
                     "Danh mục sản phẩm không tồn tại.");
             return null;
         }
@@ -300,7 +323,7 @@ public class AdminProductServlet extends HttpServlet {
         // 3. Kiểm tra trùng tên sản phẩm không phân biệt hoa thường
         if (productDAO.existsByName(productName, excludeProductId)) {
             forwardFormError(request, response, formMode, excludeProductId,
-                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, isAvailable,
+                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, imageUrlRaw, isAvailable,
                     DUPLICATE_NAME_MESSAGE);
             return null;
         }
@@ -308,7 +331,7 @@ public class AdminProductServlet extends HttpServlet {
         // 4. Validate thông số kỹ thuật (tùy chọn, tối đa 500 ký tự)
         if (specsRaw.length() > 500) {
             forwardFormError(request, response, formMode, excludeProductId,
-                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, isAvailable,
+                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, imageUrlRaw, isAvailable,
                     "Thông số kỹ thuật tối đa 500 ký tự.");
             return null;
         }
@@ -317,7 +340,7 @@ public class AdminProductServlet extends HttpServlet {
         BigDecimal price = parseValidPrice(priceRaw);
         if (price == null) {
             forwardFormError(request, response, formMode, excludeProductId,
-                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, isAvailable,
+                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, imageUrlRaw, isAvailable,
                     "Giá bán phải là số hợp lệ lớn hơn hoặc bằng 0.");
             return null;
         }
@@ -326,7 +349,7 @@ public class AdminProductServlet extends HttpServlet {
         Integer stockQuantity = parseNonNegativeInt(stockRaw);
         if (stockQuantity == null) {
             forwardFormError(request, response, formMode, excludeProductId,
-                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, isAvailable,
+                    categoryIdRaw, productName, specsRaw, priceRaw, stockRaw, imageUrlRaw, isAvailable,
                     "Số lượng tồn kho phải là số nguyên lớn hơn hoặc bằng 0.");
             return null;
         }
@@ -337,8 +360,87 @@ public class AdminProductServlet extends HttpServlet {
         product.setSpecs(specsRaw.isEmpty() ? null : specsRaw);
         product.setPrice(price);
         product.setStockQuantity(stockQuantity);
+        product.setImageUrl(normalizeImageUrl(imageUrlRaw));
         product.setAvailable(isAvailable);
         return product;
+    }
+
+    // Kiểm tra tính hợp lệ của link hình ảnh (chỉ cho phép rỗng, https://, http:// hoặc /assets/images/, tối đa 500 ký tự)
+    public static String validateImageUrl(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if (trimmed.length() > MAX_IMAGE_URL_LENGTH) {
+            return IMAGE_URL_TOO_LONG_MESSAGE;
+        }
+        // Chặn ký tự điều khiển, khoảng trắng nội bộ và ký tự dễ gây vỡ thuộc tính HTML
+        for (int i = 0; i < trimmed.length(); i++) {
+            char ch = trimmed.charAt(i);
+            if (ch <= 0x20 || ch == 0x7F || ch == '"' || ch == '\'' || ch == '<' || ch == '>') {
+                return IMAGE_URL_INVALID_MESSAGE;
+            }
+        }
+        String lower = trimmed.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("https://")) {
+            return trimmed.length() > "https://".length() ? null : IMAGE_URL_INVALID_MESSAGE;
+        }
+        if (lower.startsWith("http://")) {
+            return trimmed.length() > "http://".length() ? null : IMAGE_URL_INVALID_MESSAGE;
+        }
+        if (trimmed.startsWith("/assets/images/")) {
+            if (trimmed.length() <= "/assets/images/".length()
+                    || trimmed.contains("..")
+                    || trimmed.contains("\\")) {
+                return IMAGE_URL_INVALID_MESSAGE;
+            }
+            return null;
+        }
+        return IMAGE_URL_INVALID_MESSAGE;
+    }
+
+    // Chuẩn hóa imageUrl: rỗng hoặc toàn khoảng trắng -> null, ngược lại trả chuỗi đã trim
+    public static String normalizeImageUrl(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private void redirectImageUrlError(HttpServletRequest request, HttpServletResponse response,
+                                       String formMode, Integer productId, String errorMessage)
+            throws IOException {
+        HttpSession session = request.getSession(true);
+        if (session != null) {
+            session.setAttribute(SESSION_FLASH_ERROR_KEY, errorMessage);
+        }
+        if ("edit".equals(formMode) && productId != null) {
+            response.sendRedirect(request.getContextPath()
+                    + "/admin/products?action=edit&id=" + productId + "&error=invalid_image_url");
+        } else {
+            response.sendRedirect(request.getContextPath() + "/admin/products?error=invalid_image_url");
+        }
+    }
+
+    private void consumeFlashError(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session == null) {
+            return;
+        }
+        Object flashError = session.getAttribute(SESSION_FLASH_ERROR_KEY);
+        if (flashError != null) {
+            request.setAttribute("error", flashError.toString());
+            session.removeAttribute(SESSION_FLASH_ERROR_KEY);
+        }
+    }
+
+    private String readImageUrlParam(HttpServletRequest request) {
+        String value = request.getParameter("imageUrl");
+        if (value == null) {
+            value = request.getParameter("image_url");
+        }
+        return trimParam(value);
     }
 
     private void populateEditFormAttributes(HttpServletRequest request, Product product) {
@@ -352,14 +454,15 @@ public class AdminProductServlet extends HttpServlet {
                 : "0";
         request.setAttribute("formPrice", formattedPrice);
         request.setAttribute("formStockQuantity", String.valueOf(product.getStockQuantity()));
+        request.setAttribute("formImageUrl", product.getImageUrl() != null ? product.getImageUrl() : "");
         request.setAttribute("formIsAvailable", product.isAvailable());
     }
 
     private void forwardFormError(HttpServletRequest request, HttpServletResponse response,
                                   String formMode, Integer productId,
                                   String categoryIdRaw, String productName, String specsRaw,
-                                  String priceRaw, String stockRaw, boolean isAvailable,
-                                  String errorMessage)
+                                  String priceRaw, String stockRaw, String imageUrlRaw,
+                                  boolean isAvailable, String errorMessage)
             throws ServletException, IOException {
         request.setAttribute("formMode", formMode);
         if (productId != null) {
@@ -370,6 +473,7 @@ public class AdminProductServlet extends HttpServlet {
         request.setAttribute("formSpecs", specsRaw);
         request.setAttribute("formPrice", priceRaw);
         request.setAttribute("formStockQuantity", stockRaw);
+        request.setAttribute("formImageUrl", imageUrlRaw);
         request.setAttribute("formIsAvailable", isAvailable);
         request.setAttribute("error", errorMessage);
         loadListAndForward(request, response);

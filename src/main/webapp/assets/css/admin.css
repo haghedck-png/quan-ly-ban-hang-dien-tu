@@ -1714,3 +1714,90 @@ a.page-link:hover {
     text-decoration: line-through;
     font-weight: 400;
 }
+
+/* ==========================================================================
+   Mở rộng hiển thị hình ảnh sản phẩm (admin/products.jsp)
+   ========================================================================== */
+.image-preview-card {
+    margin-top: var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-default);
+    background-color: var(--bg-canvas);
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.image-preview-frame {
+    width: 88px;
+    height: 66px;
+    flex-shrink: 0;
+    background-color: #FFFFFF;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-default);
+    padding: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.image-preview-img {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    object-position: center;
+    display: block;
+}
+
+.image-preview-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.image-preview-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.image-preview-status {
+    font-size: 12px;
+    color: var(--text-secondary);
+    line-height: 1.4;
+    word-break: break-word;
+}
+
+.col-thumb {
+    width: 68px;
+    white-space: nowrap;
+}
+
+.admin-prod-thumb-wrap {
+    width: 48px;
+    height: 36px;
+    flex-shrink: 0;
+    background-color: #FFFFFF;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border-default);
+    padding: 2px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.admin-prod-thumb {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    object-position: center;
+    display: block;
+}

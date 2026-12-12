@@ -3,6 +3,7 @@
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <fmt:setLocale value="vi_VN" />
+<c:url var="defaultProductImg" value="/assets/images/products/default-product.svg" />
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -18,7 +19,7 @@
             </c:otherwise>
         </c:choose>
     </title>
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/client.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/client.css?v=2">
 </head>
 <body>
 <jsp:include page="_header.jsp">
@@ -57,7 +58,18 @@
                 </section>
             </c:when>
             <c:otherwise>
-                <c:set var="prodCatLower" value="${fn:toLowerCase(product.categoryName)}" />
+                <c:set var="prodImgLower" value="${fn:toLowerCase(product.imageUrl)}" />
+                <c:choose>
+                    <c:when test="${not empty product.imageUrl and (fn:startsWith(prodImgLower, 'https://') or fn:startsWith(prodImgLower, 'http://'))}">
+                        <c:set var="detailImgSrc" value="${product.imageUrl}" />
+                    </c:when>
+                    <c:when test="${not empty product.imageUrl and fn:startsWith(product.imageUrl, '/assets/')}">
+                        <c:url var="detailImgSrc" value="${product.imageUrl}" />
+                    </c:when>
+                    <c:otherwise>
+                        <c:set var="detailImgSrc" value="${defaultProductImg}" />
+                    </c:otherwise>
+                </c:choose>
 
                 <!-- Breadcrumb rõ nét trên nền sáng -->
                 <nav class="breadcrumb" aria-label="Đường dẫn điều hướng">
@@ -109,31 +121,14 @@
                 <!-- Khối chi tiết sản phẩm -->
                 <section class="detail-card" aria-labelledby="productDetailTitle">
                     <div class="detail-visual">
-                        <span class="detail-visual-circle" aria-hidden="true">
-                            <c:choose>
-                                <c:when test="${fn:contains(prodCatLower, 'điện thoại') or fn:contains(prodCatLower, 'phone')}">
-                                    <svg class="ui-icon" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
-                                </c:when>
-                                <c:when test="${fn:contains(prodCatLower, 'laptop')}">
-                                    <svg class="ui-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"></rect><line x1="2" y1="20" x2="22" y2="20"></line></svg>
-                                </c:when>
-                                <c:when test="${fn:contains(prodCatLower, 'chuột') or fn:contains(prodCatLower, 'mouse')}">
-                                    <svg class="ui-icon" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"></rect><line x1="12" y1="7" x2="12" y2="11"></line></svg>
-                                </c:when>
-                                <c:when test="${fn:contains(prodCatLower, 'bàn phím') or fn:contains(prodCatLower, 'keyboard')}">
-                                    <svg class="ui-icon" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"></rect><line x1="6" y1="10" x2="6.01" y2="10"></line><line x1="10" y1="10" x2="10.01" y2="10"></line><line x1="14" y1="10" x2="14.01" y2="10"></line><line x1="18" y1="10" x2="18.01" y2="10"></line><line x1="7" y1="14" x2="17" y2="14"></line></svg>
-                                </c:when>
-                                <c:when test="${fn:contains(prodCatLower, 'camera')}">
-                                    <svg class="ui-icon" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-                                </c:when>
-                                <c:when test="${fn:contains(prodCatLower, 'đồng hồ') or fn:contains(prodCatLower, 'watch')}">
-                                    <svg class="ui-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"></circle><polyline points="12 9 12 12 14 13"></polyline></svg>
-                                </c:when>
-                                <c:otherwise>
-                                    <svg class="ui-icon" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect><line x1="9" y1="1" x2="9" y2="5"></line><line x1="15" y1="1" x2="15" y2="5"></line><line x1="9" y1="19" x2="9" y2="23"></line><line x1="15" y1="19" x2="15" y2="23"></line></svg>
-                                </c:otherwise>
-                            </c:choose>
-                        </span>
+                        <div class="detail-image-frame">
+                            <img src="<c:out value='${detailImgSrc}' />"
+                                 alt="<c:out value='${product.productName}' />"
+                                 class="detail-product-img"
+                                 referrerpolicy="no-referrer"
+                                 loading="lazy"
+                                 onerror="this.onerror=null;this.src='<c:out value="${defaultProductImg}" />';">
+                        </div>
                         <div class="detail-visual-caption">
                             Mã sản phẩm #<c:out value="${product.productId}" /> &middot;
                             <c:out value="${product.categoryName}" />
@@ -303,10 +298,21 @@
 
                         <div class="product-grid">
                             <c:forEach var="rp" items="${relatedProducts}">
-                                <c:set var="rpCatLower" value="${fn:toLowerCase(rp.categoryName)}" />
                                 <c:url var="relatedUrl" value="/product-detail">
                                     <c:param name="id" value="${rp.productId}" />
                                 </c:url>
+                                <c:set var="rpImgLower" value="${fn:toLowerCase(rp.imageUrl)}" />
+                                <c:choose>
+                                    <c:when test="${not empty rp.imageUrl and (fn:startsWith(rpImgLower, 'https://') or fn:startsWith(rpImgLower, 'http://'))}">
+                                        <c:set var="rpImgSrc" value="${rp.imageUrl}" />
+                                    </c:when>
+                                    <c:when test="${not empty rp.imageUrl and fn:startsWith(rp.imageUrl, '/assets/')}">
+                                        <c:url var="rpImgSrc" value="${rp.imageUrl}" />
+                                    </c:when>
+                                    <c:otherwise>
+                                        <c:set var="rpImgSrc" value="${defaultProductImg}" />
+                                    </c:otherwise>
+                                </c:choose>
                                 <article class="product-card">
                                     <div class="product-card-visual">
                                         <div class="product-card-badges">
@@ -322,31 +328,14 @@
                                                 </c:otherwise>
                                             </c:choose>
                                         </div>
-                                        <span class="product-visual-badge" aria-hidden="true">
-                                            <c:choose>
-                                                <c:when test="${fn:contains(rpCatLower, 'điện thoại') or fn:contains(rpCatLower, 'phone')}">
-                                                    <svg class="ui-icon" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
-                                                </c:when>
-                                                <c:when test="${fn:contains(rpCatLower, 'laptop')}">
-                                                    <svg class="ui-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"></rect><line x1="2" y1="20" x2="22" y2="20"></line></svg>
-                                                </c:when>
-                                                <c:when test="${fn:contains(rpCatLower, 'chuột') or fn:contains(rpCatLower, 'mouse')}">
-                                                    <svg class="ui-icon" viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="6"></rect><line x1="12" y1="7" x2="12" y2="11"></line></svg>
-                                                </c:when>
-                                                <c:when test="${fn:contains(rpCatLower, 'bàn phím') or fn:contains(rpCatLower, 'keyboard')}">
-                                                    <svg class="ui-icon" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"></rect><line x1="6" y1="10" x2="6.01" y2="10"></line><line x1="10" y1="10" x2="10.01" y2="10"></line><line x1="14" y1="10" x2="14.01" y2="10"></line><line x1="18" y1="10" x2="18.01" y2="10"></line><line x1="7" y1="14" x2="17" y2="14"></line></svg>
-                                                </c:when>
-                                                <c:when test="${fn:contains(rpCatLower, 'camera')}">
-                                                    <svg class="ui-icon" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
-                                                </c:when>
-                                                <c:when test="${fn:contains(rpCatLower, 'đồng hồ') or fn:contains(rpCatLower, 'watch')}">
-                                                    <svg class="ui-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"></circle><polyline points="12 9 12 12 14 13"></polyline></svg>
-                                                </c:when>
-                                                <c:otherwise>
-                                                    <svg class="ui-icon" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect><line x1="9" y1="1" x2="9" y2="5"></line><line x1="15" y1="1" x2="15" y2="5"></line><line x1="9" y1="19" x2="9" y2="23"></line><line x1="15" y1="19" x2="15" y2="23"></line></svg>
-                                                </c:otherwise>
-                                            </c:choose>
-                                        </span>
+                                        <a href="<c:out value='${relatedUrl}' />" class="product-thumb-frame" aria-label="Xem chi tiết <c:out value='${rp.productName}' />">
+                                            <img src="<c:out value='${rpImgSrc}' />"
+                                                 alt="<c:out value='${rp.productName}' />"
+                                                 class="product-thumb-img"
+                                                 referrerpolicy="no-referrer"
+                                                 loading="lazy"
+                                                 onerror="this.onerror=null;this.src='<c:out value="${defaultProductImg}" />';">
+                                        </a>
                                     </div>
                                     <div class="product-card-body">
                                         <h3 class="product-card-title">

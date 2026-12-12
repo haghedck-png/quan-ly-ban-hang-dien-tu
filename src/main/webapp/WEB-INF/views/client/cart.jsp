@@ -1,14 +1,16 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <fmt:setLocale value="vi_VN" />
+<c:url var="defaultProductImg" value="/assets/images/products/default-product.svg" />
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Giỏ hàng - CoreTech</title>
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/client.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/client.css?v=2">
 </head>
 <body>
 <jsp:include page="_header.jsp">
@@ -217,27 +219,49 @@
                             <c:url var="detailUrl" value="/product-detail">
                                 <c:param name="id" value="${item.product.productId}" />
                             </c:url>
+                            <c:set var="cartImgLower" value="${fn:toLowerCase(item.product.imageUrl)}" />
+                            <c:choose>
+                                <c:when test="${not empty item.product.imageUrl and (fn:startsWith(cartImgLower, 'https://') or fn:startsWith(cartImgLower, 'http://'))}">
+                                    <c:set var="cartImgSrc" value="${item.product.imageUrl}" />
+                                </c:when>
+                                <c:when test="${not empty item.product.imageUrl and fn:startsWith(item.product.imageUrl, '/assets/')}">
+                                    <c:url var="cartImgSrc" value="${item.product.imageUrl}" />
+                                </c:when>
+                                <c:otherwise>
+                                    <c:set var="cartImgSrc" value="${defaultProductImg}" />
+                                </c:otherwise>
+                            </c:choose>
                             <article class="cart-item-row">
-                                <div class="cart-item-main">
-                                    <div class="cart-item-head">
-                                        <span class="badge badge-category">
-                                            <c:out value="${item.product.categoryName}" />
-                                        </span>
-                                        <span class="badge badge-in-stock">
-                                            Còn <c:out value="${item.product.stockQuantity}" /> trong kho
-                                        </span>
+                                <div class="cart-item-product">
+                                    <a href="<c:out value='${detailUrl}' />" class="cart-item-thumb-frame" aria-label="Xem chi tiết <c:out value='${item.product.productName}' />">
+                                        <img src="<c:out value='${cartImgSrc}' />"
+                                             alt="<c:out value='${item.product.productName}' />"
+                                             class="cart-item-thumb-img"
+                                             referrerpolicy="no-referrer"
+                                             loading="lazy"
+                                             onerror="this.onerror=null;this.src='<c:out value="${defaultProductImg}" />';">
+                                    </a>
+                                    <div class="cart-item-main">
+                                        <div class="cart-item-head">
+                                            <span class="badge badge-category">
+                                                <c:out value="${item.product.categoryName}" />
+                                            </span>
+                                            <span class="badge badge-in-stock">
+                                                Còn <c:out value="${item.product.stockQuantity}" /> trong kho
+                                            </span>
+                                        </div>
+                                        <h2 class="cart-item-title">
+                                            <a href="<c:out value='${detailUrl}' />">
+                                                <c:out value="${item.product.productName}" />
+                                            </a>
+                                        </h2>
+                                        <p class="cart-item-unit-price">
+                                            Đơn giá:
+                                            <strong>
+                                                <fmt:formatNumber value="${item.product.price}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
+                                            </strong>
+                                        </p>
                                     </div>
-                                    <h2 class="cart-item-title">
-                                        <a href="<c:out value='${detailUrl}' />">
-                                            <c:out value="${item.product.productName}" />
-                                        </a>
-                                    </h2>
-                                    <p class="cart-item-unit-price">
-                                        Đơn giá:
-                                        <strong>
-                                            <fmt:formatNumber value="${item.product.price}" type="number" groupingUsed="true" maxFractionDigits="0" /> ₫
-                                        </strong>
-                                    </p>
                                 </div>
 
                                 <div class="cart-item-actions">
