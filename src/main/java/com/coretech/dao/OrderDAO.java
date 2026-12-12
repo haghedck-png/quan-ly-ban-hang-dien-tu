@@ -35,12 +35,23 @@ public class OrderDAO {
             Order.STATUS_CANCELLED
     );
 
+    public static final Set<String> VALID_PAYMENT_METHODS = Set.of(
+            Order.PAYMENT_METHOD_COD,
+            Order.PAYMENT_METHOD_BANK_TRANSFER
+    );
+
+    public static final Set<String> VALID_PAYMENT_STATUSES = Set.of(
+            Order.PAYMENT_STATUS_UNPAID,
+            Order.PAYMENT_STATUS_PAID
+    );
+
     private static final String SELECT_ORDER_SUMMARY_SQL =
             "SELECT o.order_id, o.customer_id, o.staff_id, o.promo_id, o.order_channel, "
           + "       o.status, o.shipping_address, o.created_date, pr.code AS promo_code, "
           + "       ISNULL((SELECT SUM(od.quantity * od.unit_price) FROM OrderDetails od WHERE od.order_id = o.order_id), 0) AS total_amount, "
           + "       ISNULL((SELECT SUM(od.quantity) FROM OrderDetails od WHERE od.order_id = o.order_id), 0) AS total_quantity, "
-          + "       pr.discount_type AS promo_discount_type, pr.discount_value AS promo_discount_value "
+          + "       pr.discount_type AS promo_discount_type, pr.discount_value AS promo_discount_value, "
+          + "       o.payment_method, o.payment_status "
           + "FROM Orders o "
           + "LEFT JOIN Promotions pr ON o.promo_id = pr.promo_id ";
 
@@ -50,6 +61,7 @@ public class OrderDAO {
           + "       ISNULL((SELECT SUM(od.quantity * od.unit_price) FROM OrderDetails od WHERE od.order_id = o.order_id), 0) AS total_amount, "
           + "       ISNULL((SELECT SUM(od.quantity) FROM OrderDetails od WHERE od.order_id = o.order_id), 0) AS total_quantity, "
           + "       pr.discount_type AS promo_discount_type, pr.discount_value AS promo_discount_value, "
+          + "       o.payment_method, o.payment_status, "
           + "       cu.fullname AS customer_name, cu.username AS customer_username, cu.phone AS customer_phone, "
           + "       st.fullname AS staff_name "
           + "FROM Orders o "
@@ -59,7 +71,7 @@ public class OrderDAO {
 
     private static final String SELECT_ORDER_DETAILS_SQL =
             "SELECT od.order_detail_id, od.order_id, od.product_id, od.quantity, od.unit_price, "
-          + "       p.product_name, c.category_name "
+          + "       p.product_name, c.category_name, p.image_url "
           + "FROM OrderDetails od "
           + "LEFT JOIN Products p ON od.product_id = p.product_id "
           + "LEFT JOIN Categories c ON p.category_id = c.category_id "
@@ -75,13 +87,19 @@ public class OrderDAO {
         }
     }
 
-    // Đặt hàng nguyên tử trong 1 EntityTransaction (không áp mã khuyến mãi — giữ tương thích chữ ký cũ)
+    // Đặt hàng nguyên tử trong 1 EntityTransaction (mặc định COD, không mã giảm giá — giữ tương thích chữ ký cũ)
     public int placeOrder(int userId, String shippingAddress, Map<Integer, Integer> productQuantities) {
-        return placeOrder(userId, shippingAddress, productQuantities, null);
+        return placeOrder(userId, shippingAddress, productQuantities, null, Order.PAYMENT_METHOD_COD);
     }
 
-    // Đặt hàng nguyên tử trong 1 EntityTransaction: lấy giá thật từ DB, xác thực mã giảm giá (nếu có), trừ tồn kho có điều kiện, lưu Orders + OrderDetails
+    // Đặt hàng nguyên tử trong 1 EntityTransaction (mặc định COD — giữ tương thích chữ ký cũ)
     public int placeOrder(int userId, String shippingAddress, Map<Integer, Integer> productQuantities, String promoCode) {
+        return placeOrder(userId, shippingAddress, productQuantities, promoCode, Order.PAYMENT_METHOD_COD);
+    }
+
+    // Đặt hàng nguyên tử trong 1 EntityTransaction: lấy giá thật từ DB, xác thực mã giảm giá & phương thức thanh toán, trừ tồn kho, ép UNPAID, lưu Orders + OrderDetails
+    public int placeOrder(int userId, String shippingAddress, Map<Integer, Integer> productQuantities,
+                          String promoCode, String paymentMethod) {
         if (userId <= 0) {
             throw new OrderBusinessException("Tài khoản đặt hàng không hợp lệ.");
         }
@@ -91,6 +109,11 @@ public class OrderDAO {
         String trimmedAddress = shippingAddress.trim();
         if (trimmedAddress.length() > MAX_SHIPPING_ADDRESS_LENGTH) {
             throw new OrderBusinessException("Địa chỉ giao hàng không được vượt quá 255 ký tự.");
+        }
+        String normalizedPaymentMethod = normalizeValidPaymentMethod(paymentMethod);
+        if (normalizedPaymentMethod == null) {
+            throw new OrderBusinessException(
+                    "Phương thức thanh toán không hợp lệ. Vui lòng chọn Thanh toán khi nhận hàng (COD) hoặc Chuyển khoản ngân hàng.");
         }
         if (productQuantities == null || productQuantities.isEmpty()) {
             throw new OrderBusinessException("Giỏ hàng đang trống, không thể đặt hàng.");
@@ -203,6 +226,9 @@ public class OrderDAO {
             order.setStatus(initialStatus);
             order.setShippingAddress(trimmedAddress);
             order.setCreatedDate(LocalDateTime.now().withNano(0));
+            order.setPaymentMethod(normalizedPaymentMethod);
+            // Ép cứng trạng thái thanh toán UNPAID ở tầng server, tuyệt đối không tin client
+            order.setPaymentStatus(Order.PAYMENT_STATUS_UNPAID);
 
             em.persist(order);
             em.flush();
@@ -279,7 +305,7 @@ public class OrderDAO {
         }
     }
 
-    // Khách tự hủy đơn PENDING/PENDING_APPROVAL của chính mình và hoàn lại tồn kho nguyên tử (chống IDOR & hủy đúp)
+    // Khách tự hủy đơn PENDING/PENDING_APPROVAL chưa thanh toán của chính mình và hoàn tồn kho nguyên tử (chống IDOR, chống hủy đơn đã PAID & hủy đúp)
     public boolean cancelOrderByCustomer(int orderId, int userId) {
         if (orderId <= 0 || userId <= 0) {
             return false;
@@ -290,20 +316,32 @@ public class OrderDAO {
         try {
             tx.begin();
 
-            // Cập nhật trạng thái có điều kiện nguyên tử TRƯỚC để khóa dòng đơn hàng và chặn hủy đúp
+            // Cập nhật trạng thái có điều kiện nguyên tử TRƯỚC để khóa dòng đơn hàng, chặn hủy đúp và chặn đơn đã thanh toán PAID
             int updatedRows = em.createQuery(
                             "UPDATE Order o SET o.status = :cancelled "
                           + "WHERE o.orderId = :orderId "
                           + "  AND o.customerId = :customerId "
-                          + "  AND o.status IN (:pending, :pendingApproval)")
+                          + "  AND o.status IN (:pending, :pendingApproval) "
+                          + "  AND o.paymentStatus <> :paid")
                     .setParameter("cancelled", Order.STATUS_CANCELLED)
                     .setParameter("orderId", orderId)
                     .setParameter("customerId", userId)
                     .setParameter("pending", Order.STATUS_PENDING)
                     .setParameter("pendingApproval", Order.STATUS_PENDING_APPROVAL)
+                    .setParameter("paid", Order.PAYMENT_STATUS_PAID)
                     .executeUpdate();
 
             if (updatedRows != 1) {
+                Order existing = em.find(Order.class, orderId);
+                if (existing != null
+                        && existing.getCustomerId() == userId
+                        && (Order.STATUS_PENDING.equals(existing.getStatus())
+                            || Order.STATUS_PENDING_APPROVAL.equals(existing.getStatus()))
+                        && Order.PAYMENT_STATUS_PAID.equals(existing.getPaymentStatus())) {
+                    tx.rollback();
+                    throw new OrderBusinessException(
+                            "Đơn hàng #" + orderId + " đã được thanh toán nên không thể tự hủy. Vui lòng liên hệ nhân viên bán hàng để được hỗ trợ hoàn tiền.");
+                }
                 tx.rollback();
                 return false;
             }
@@ -323,9 +361,15 @@ public class OrderDAO {
 
     // ==================== QUẢN LÝ & XỬ LÝ ĐƠN HÀNG PHÍA SALES / ADMIN (/staff/sales/orders) ====================
 
-    // Lấy danh sách đơn hàng toàn hệ thống theo bộ lọc & phân trang (chống tràn offset)
-    @SuppressWarnings("unchecked")
+    // Lấy danh sách đơn hàng toàn hệ thống theo bộ lọc & phân trang (giữ tương thích chữ ký cũ)
     public List<Order> findAllFiltered(String keyword, String status, int page, int pageSize) {
+        return findAllFiltered(keyword, status, null, null, page, pageSize);
+    }
+
+    // Lấy danh sách đơn hàng toàn hệ thống có lọc thêm phương thức & trạng thái thanh toán (chống tràn offset)
+    @SuppressWarnings("unchecked")
+    public List<Order> findAllFiltered(String keyword, String status, String paymentMethod, String paymentStatus,
+                                       int page, int pageSize) {
         int safePage = Math.max(1, page);
         int safePageSize = pageSize > 0 ? pageSize : 10;
         long offset = (long) (safePage - 1) * safePageSize;
@@ -334,18 +378,20 @@ public class OrderDAO {
         }
 
         String normalizedStatus = normalizeValidStatus(status);
+        String normalizedPayMethod = normalizeValidPaymentMethod(paymentMethod);
+        String normalizedPayStatus = normalizeValidPaymentStatus(paymentStatus);
         String trimmedKw = normalizeKeyword(keyword);
         Integer numericOrderId = parseOrderIdKeyword(trimmedKw);
 
         String sql = SELECT_STAFF_ORDER_SUMMARY_SQL
-                + buildStaffWhereClause(trimmedKw, numericOrderId, normalizedStatus)
+                + buildStaffWhereClause(trimmedKw, numericOrderId, normalizedStatus, normalizedPayMethod, normalizedPayStatus)
                 + " ORDER BY o.order_id DESC "
                 + " OFFSET :offset ROWS FETCH NEXT :pageSize ROWS ONLY";
 
         EntityManager em = JPAUtil.getEntityManager();
         try {
             Query query = em.createNativeQuery(sql);
-            applyStaffFilterParameters(query, trimmedKw, numericOrderId, normalizedStatus);
+            applyStaffFilterParameters(query, trimmedKw, numericOrderId, normalizedStatus, normalizedPayMethod, normalizedPayStatus);
             query.setParameter("offset", (int) offset);
             query.setParameter("pageSize", safePageSize);
 
@@ -360,20 +406,27 @@ public class OrderDAO {
         }
     }
 
-    // Đếm tổng số đơn hàng khớp bộ lọc phục vụ phân trang khu vực Sales/Admin
+    // Đếm tổng số đơn hàng khớp bộ lọc phục vụ phân trang khu vực Sales/Admin (giữ tương thích chữ ký cũ)
     public long countAllFiltered(String keyword, String status) {
+        return countAllFiltered(keyword, status, null, null);
+    }
+
+    // Đếm tổng số đơn hàng khớp bộ lọc kèm phương thức & trạng thái thanh toán
+    public long countAllFiltered(String keyword, String status, String paymentMethod, String paymentStatus) {
         String normalizedStatus = normalizeValidStatus(status);
+        String normalizedPayMethod = normalizeValidPaymentMethod(paymentMethod);
+        String normalizedPayStatus = normalizeValidPaymentStatus(paymentStatus);
         String trimmedKw = normalizeKeyword(keyword);
         Integer numericOrderId = parseOrderIdKeyword(trimmedKw);
 
         String sql = "SELECT COUNT(*) FROM Orders o "
                 + "INNER JOIN Users cu ON o.customer_id = cu.user_id "
-                + buildStaffWhereClause(trimmedKw, numericOrderId, normalizedStatus);
+                + buildStaffWhereClause(trimmedKw, numericOrderId, normalizedStatus, normalizedPayMethod, normalizedPayStatus);
 
         EntityManager em = JPAUtil.getEntityManager();
         try {
             Query query = em.createNativeQuery(sql);
-            applyStaffFilterParameters(query, trimmedKw, numericOrderId, normalizedStatus);
+            applyStaffFilterParameters(query, trimmedKw, numericOrderId, normalizedStatus, normalizedPayMethod, normalizedPayStatus);
             Object result = query.getSingleResult();
             return (result instanceof Number) ? ((Number) result).longValue() : 0L;
         } finally {
@@ -435,12 +488,83 @@ public class OrderDAO {
         }
     }
 
+    // Xác nhận đã nhận thanh toán nguyên tử có điều kiện (UNPAID & chưa CANCELLED -> PAID)
+    public boolean confirmPayment(int orderId, int staffId) {
+        if (orderId <= 0) {
+            throw new OrderBusinessException("Mã đơn hàng không hợp lệ.");
+        }
+
+        EntityManager em = JPAUtil.getEntityManager();
+        EntityTransaction tx = em.getTransaction();
+        try {
+            tx.begin();
+
+            Order existing = em.find(Order.class, orderId);
+            if (existing == null) {
+                tx.rollback();
+                throw new OrderBusinessException("Không tìm thấy đơn hàng #" + orderId + ".");
+            }
+            String currentStatus = existing.getStatus();
+            String currentPaymentStatus = existing.getPaymentStatus();
+            em.detach(existing);
+
+            if (Order.STATUS_CANCELLED.equals(currentStatus)) {
+                tx.rollback();
+                throw new OrderBusinessException(
+                        "Không thể xác nhận thanh toán vì đơn hàng #" + orderId + " đã bị hủy.");
+            }
+            if (Order.PAYMENT_STATUS_PAID.equals(currentPaymentStatus)) {
+                tx.rollback();
+                throw new OrderBusinessException(
+                        "Đơn hàng #" + orderId + " đã được xác nhận thanh toán trước đó.");
+            }
+
+            int updatedRows;
+            if (staffId > 0) {
+                updatedRows = em.createQuery(
+                                "UPDATE Order o SET o.paymentStatus = :paid, o.staffId = :staffId "
+                              + "WHERE o.orderId = :id AND o.paymentStatus = :unpaid AND o.status <> :cancelled")
+                        .setParameter("paid", Order.PAYMENT_STATUS_PAID)
+                        .setParameter("staffId", staffId)
+                        .setParameter("id", orderId)
+                        .setParameter("unpaid", Order.PAYMENT_STATUS_UNPAID)
+                        .setParameter("cancelled", Order.STATUS_CANCELLED)
+                        .executeUpdate();
+            } else {
+                updatedRows = em.createQuery(
+                                "UPDATE Order o SET o.paymentStatus = :paid "
+                              + "WHERE o.orderId = :id AND o.paymentStatus = :unpaid AND o.status <> :cancelled")
+                        .setParameter("paid", Order.PAYMENT_STATUS_PAID)
+                        .setParameter("id", orderId)
+                        .setParameter("unpaid", Order.PAYMENT_STATUS_UNPAID)
+                        .setParameter("cancelled", Order.STATUS_CANCELLED)
+                        .executeUpdate();
+            }
+
+            if (updatedRows != 1) {
+                tx.rollback();
+                throw new OrderBusinessException(
+                        "Trạng thái thanh toán của đơn hàng #" + orderId + " vừa thay đổi, vui lòng tải lại trang.");
+            }
+
+            tx.commit();
+            return true;
+        } catch (RuntimeException e) {
+            if (tx.isActive()) {
+                tx.rollback();
+            }
+            throw e;
+        } finally {
+            em.close();
+        }
+    }
+
     // Cập nhật trạng thái đơn hàng theo máy trạng thái chuẩn (overload không ghi staffId)
     public boolean updateOrderStatus(int orderId, String nextStatus, boolean isAdmin) {
         return updateOrderStatus(orderId, nextStatus, 0, isAdmin);
     }
 
-    // Cập nhật trạng thái đơn hàng nguyên tử: kiểm tra máy trạng thái, quyền duyệt đơn lớn, chống hoàn kho đúp
+    // Cập nhật trạng thái đơn hàng nguyên tử: kiểm tra máy trạng thái, quyền duyệt đơn lớn, ràng buộc thanh toán & chống hoàn kho đúp
     public boolean updateOrderStatus(int orderId, String nextStatus, int staffId, boolean isAdmin) {
         if (orderId <= 0) {
             throw new OrderBusinessException("Mã đơn hàng không hợp lệ.");
@@ -461,6 +585,8 @@ public class OrderDAO {
                 throw new OrderBusinessException("Không tìm thấy đơn hàng #" + orderId + ".");
             }
             String currentStatus = existing.getStatus();
+            String currentPaymentMethod = existing.getPaymentMethod();
+            String currentPaymentStatus = existing.getPaymentStatus();
             em.detach(existing);
 
             // 1. Chặn sửa đơn đã kết thúc (COMPLETED / CANCELLED)
@@ -485,27 +611,47 @@ public class OrderDAO {
                         "Không thể chuyển đơn hàng #" + orderId + " từ \"" + currentStatus + "\" sang \"" + targetStatus + "\".");
             }
 
-            // 4. UPDATE có điều kiện nguyên tử chống race condition và chống hoàn kho đúp
-            int updatedRows;
-            if (staffId > 0) {
-                updatedRows = em.createQuery(
-                                "UPDATE Order o SET o.status = :nextStatus, o.staffId = :staffId "
-                              + "WHERE o.orderId = :orderId AND o.status IN (:allowed)")
-                        .setParameter("nextStatus", targetStatus)
-                        .setParameter("staffId", staffId)
-                        .setParameter("orderId", orderId)
-                        .setParameter("allowed", allowedCurrentStatuses)
-                        .executeUpdate();
-            } else {
-                updatedRows = em.createQuery(
-                                "UPDATE Order o SET o.status = :nextStatus "
-                              + "WHERE o.orderId = :orderId AND o.status IN (:allowed)")
-                        .setParameter("nextStatus", targetStatus)
-                        .setParameter("orderId", orderId)
-                        .setParameter("allowed", allowedCurrentStatuses)
-                        .executeUpdate();
+            // 3b. Ràng buộc chéo khi chuyển sang COMPLETED: đơn BANK_TRANSFER bắt buộc phải đã PAID
+            boolean autoMarkPaidForCod = false;
+            boolean requireAlreadyPaid = false;
+            if (Order.STATUS_COMPLETED.equals(targetStatus)) {
+                if (Order.PAYMENT_METHOD_BANK_TRANSFER.equals(currentPaymentMethod)) {
+                    if (!Order.PAYMENT_STATUS_PAID.equals(currentPaymentStatus)) {
+                        tx.rollback();
+                        throw new OrderBusinessException(
+                                "Đơn hàng chuyển khoản #" + orderId + " chưa được xác nhận thanh toán. Vui lòng xác nhận đã nhận chuyển khoản trước khi hoàn thành đơn.");
+                    }
+                    requireAlreadyPaid = true;
+                } else {
+                    autoMarkPaidForCod = true;
+                }
             }
 
+            // 4. UPDATE có điều kiện nguyên tử chống race condition và chống hoàn kho đúp
+            StringBuilder jpql = new StringBuilder("UPDATE Order o SET o.status = :nextStatus");
+            if (autoMarkPaidForCod) {
+                jpql.append(", o.paymentStatus = :paidStatus");
+            }
+            if (staffId > 0) {
+                jpql.append(", o.staffId = :staffId");
+            }
+            jpql.append(" WHERE o.orderId = :orderId AND o.status IN (:allowed)");
+            if (requireAlreadyPaid) {
+                jpql.append(" AND o.paymentStatus = :paidStatus");
+            }
+
+            Query updateQuery = em.createQuery(jpql.toString())
+                    .setParameter("nextStatus", targetStatus)
+                    .setParameter("orderId", orderId)
+                    .setParameter("allowed", allowedCurrentStatuses);
+            if (autoMarkPaidForCod || requireAlreadyPaid) {
+                updateQuery.setParameter("paidStatus", Order.PAYMENT_STATUS_PAID);
+            }
+            if (staffId > 0) {
+                updateQuery.setParameter("staffId", staffId);
+            }
+
+            int updatedRows = updateQuery.executeUpdate();
             if (updatedRows != 1) {
                 tx.rollback();
                 throw new OrderBusinessException(
@@ -579,7 +725,8 @@ public class OrderDAO {
         return items;
     }
 
-    private String buildStaffWhereClause(String keyword, Integer numericOrderId, String normalizedStatus) {
+    private String buildStaffWhereClause(String keyword, Integer numericOrderId, String normalizedStatus,
+                                         String normalizedPayMethod, String normalizedPayStatus) {
         StringBuilder where = new StringBuilder("WHERE 1 = 1");
         if (keyword != null && !keyword.isEmpty()) {
             where.append(" AND (cu.fullname LIKE :keyword ESCAPE '\\' ")
@@ -593,10 +740,17 @@ public class OrderDAO {
         if (normalizedStatus != null) {
             where.append(" AND o.status = :status");
         }
+        if (normalizedPayMethod != null) {
+            where.append(" AND o.payment_method = :paymentMethod");
+        }
+        if (normalizedPayStatus != null) {
+            where.append(" AND o.payment_status = :paymentStatus");
+        }
         return where.toString();
     }
 
-    private void applyStaffFilterParameters(Query query, String keyword, Integer numericOrderId, String normalizedStatus) {
+    private void applyStaffFilterParameters(Query query, String keyword, Integer numericOrderId, String normalizedStatus,
+                                            String normalizedPayMethod, String normalizedPayStatus) {
         if (keyword != null && !keyword.isEmpty()) {
             query.setParameter("keyword", "%" + escapeLike(keyword) + "%");
             if (numericOrderId != null) {
@@ -605,6 +759,12 @@ public class OrderDAO {
         }
         if (normalizedStatus != null) {
             query.setParameter("status", normalizedStatus);
+        }
+        if (normalizedPayMethod != null) {
+            query.setParameter("paymentMethod", normalizedPayMethod);
+        }
+        if (normalizedPayStatus != null) {
+            query.setParameter("paymentStatus", normalizedPayStatus);
         }
     }
 
@@ -640,6 +800,22 @@ public class OrderDAO {
         return VALID_STATUSES.contains(upper) ? upper : null;
     }
 
+    public static String normalizeValidPaymentMethod(String paymentMethod) {
+        if (paymentMethod == null || paymentMethod.trim().isEmpty()) {
+            return null;
+        }
+        String upper = paymentMethod.trim().toUpperCase(Locale.ROOT);
+        return VALID_PAYMENT_METHODS.contains(upper) ? upper : null;
+    }
+
+    public static String normalizeValidPaymentStatus(String paymentStatus) {
+        if (paymentStatus == null || paymentStatus.trim().isEmpty()) {
+            return null;
+        }
+        String upper = paymentStatus.trim().toUpperCase(Locale.ROOT);
+        return VALID_PAYMENT_STATUSES.contains(upper) ? upper : null;
+    }
+
     private String escapeLike(String raw) {
         return raw.replace("\\", "\\\\")
                   .replace("%", "\\%")
@@ -653,31 +829,38 @@ public class OrderDAO {
         order.setCustomerId(((Number) row[1]).intValue());
         order.setStaffId(toNullableInteger(row[2]));
         order.setPromoId(toNullableInteger(row[3]));
-        order.setOrderChannel((String) row[4]);
-        order.setStatus((String) row[5]);
-        order.setShippingAddress((String) row[6]);
+        String channel = trimToNull((String) row[4]);
+        String status = trimToNull((String) row[5]);
+        String shippingAddress = (row[6] != null) ? row[6].toString().trim() : "";
+        order.setOrderChannel(channel != null ? channel : Order.CHANNEL_ONLINE);
+        order.setStatus(status != null ? status : Order.STATUS_PENDING);
+        order.setShippingAddress(shippingAddress);
         order.setCreatedDate(toLocalDateTime(row[7]));
-        order.setPromoCode((String) row[8]);
+        order.setPromoCode(trimToNull((String) row[8]));
         BigDecimal subtotal = toBigDecimal(row[9]);
         order.setTotalAmount(subtotal);
         order.setTotalQuantity(row[10] instanceof Number ? ((Number) row[10]).intValue() : 0);
 
-        String promoType = (String) row[11];
+        String promoType = trimToNull((String) row[11]);
         BigDecimal promoValue = (row[12] != null) ? toBigDecimal(row[12]) : null;
         order.setPromoDiscountType(promoType);
         order.setPromoDiscountValue(promoValue);
         BigDecimal discount = Promotion.calculateDiscount(promoType, promoValue, subtotal);
         order.setDiscountAmount(discount);
         order.setFinalAmount(Promotion.calculateFinalAmount(promoType, promoValue, subtotal));
+        String payMethod = trimToNull((String) row[13]);
+        String payStatus = trimToNull((String) row[14]);
+        order.setPaymentMethod(payMethod != null ? payMethod : Order.PAYMENT_METHOD_COD);
+        order.setPaymentStatus(payStatus != null ? payStatus : Order.PAYMENT_STATUS_UNPAID);
         return order;
     }
 
     private Order mapStaffOrderSummaryRow(Object[] row) {
         Order order = mapOrderSummaryRow(row);
-        order.setCustomerName((String) row[13]);
-        order.setCustomerUsername((String) row[14]);
-        order.setCustomerPhone((String) row[15]);
-        order.setStaffName((String) row[16]);
+        order.setCustomerName((String) row[15]);
+        order.setCustomerUsername((String) row[16]);
+        order.setCustomerPhone((String) row[17]);
+        order.setStaffName((String) row[18]);
         return order;
     }
 
@@ -685,12 +868,23 @@ public class OrderDAO {
         OrderDetail detail = new OrderDetail();
         detail.setOrderDetailId(((Number) row[0]).intValue());
         detail.setOrderId(((Number) row[1]).intValue());
-        detail.setProductId(((Number) row[2]).intValue());
-        detail.setQuantity(((Number) row[3]).intValue());
+        int productId = ((Number) row[2]).intValue();
+        detail.setProductId(productId);
+        detail.setQuantity(row[3] instanceof Number ? ((Number) row[3]).intValue() : 0);
         detail.setUnitPrice(toBigDecimal(row[4]));
-        detail.setProductName((String) row[5]);
-        detail.setCategoryName((String) row[6]);
+        String productName = trimToNull((String) row[5]);
+        detail.setProductName(productName != null ? productName : "Sản phẩm #" + productId);
+        detail.setCategoryName(trimToNull((String) row[6]));
+        detail.setProductImageUrl(trimToNull((String) row[7]));
         return detail;
+    }
+
+    private String trimToNull(String val) {
+        if (val == null) {
+            return null;
+        }
+        String trimmed = val.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     private Integer toNullableInteger(Object val) {

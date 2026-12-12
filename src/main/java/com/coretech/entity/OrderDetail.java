@@ -53,6 +53,9 @@ public class OrderDetail implements Serializable {
     @Transient
     private String categoryName;
 
+    @Transient
+    private String productImageUrl;
+
     public OrderDetail() {
     }
 
@@ -140,5 +143,13 @@ public class OrderDetail implements Serializable {
 
     public void setCategoryName(String categoryName) {
         this.categoryName = categoryName;
+    }
+
+    public String getProductImageUrl() {
+        return productImageUrl;
+    }
+
+    public void setProductImageUrl(String productImageUrl) {
+        this.productImageUrl = productImageUrl;
     }
 }

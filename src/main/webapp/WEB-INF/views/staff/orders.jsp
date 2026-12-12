@@ -8,7 +8,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CoreTech - Quản lý &amp; Xử lý đơn hàng</title>
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=3">
 </head>
 <body>
 <div class="admin-layout">
@@ -166,7 +166,7 @@
         </section>
 
         <!-- Thông báo thành công (PRG) -->
-        <c:if test="${param.message == 'approved' or param.message == 'updated' or param.message == 'cancelled'}">
+        <c:if test="${param.message == 'approved' or param.message == 'updated' or param.message == 'cancelled' or param.message == 'payment_confirmed'}">
             <div class="alert alert-success" role="status" aria-live="polite">
                 <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
@@ -176,6 +176,7 @@
                     <c:choose>
                         <c:when test="${param.message == 'approved'}">Đã phê duyệt đơn hàng lớn và chuyển sang trạng thái Đã xác nhận (CONFIRMED).</c:when>
                         <c:when test="${param.message == 'updated'}">Đã cập nhật trạng thái đơn hàng thành công.</c:when>
+                        <c:when test="${param.message == 'payment_confirmed'}">Đã xác nhận thanh toán thành công (PAID) cho đơn hàng.</c:when>
                         <c:when test="${param.message == 'cancelled'}">Đã hủy đơn hàng và hoàn lại tồn kho sản phẩm thành công.</c:when>
                     </c:choose>
                 </span>
@@ -257,6 +258,14 @@
                                 <span class="badge-parent"><c:out value="${selectedOrder.status}" /></span>
                             </c:otherwise>
                         </c:choose>
+                        <c:choose>
+                            <c:when test="${selectedOrder.paymentStatus == 'PAID'}">
+                                <span class="status-badge pay-st-paid">Đã thanh toán</span>
+                            </c:when>
+                            <c:otherwise>
+                                <span class="status-badge pay-st-unpaid">Chưa thanh toán</span>
+                            </c:otherwise>
+                        </c:choose>
                         <c:if test="${not empty selectedOrder.promoId}">
                             <span class="badge-root">
                                 KM:
@@ -272,6 +281,8 @@
                     <c:url var="closeDetailUrl" value="/staff/sales/orders">
                         <c:if test="${not empty filterKeyword}"><c:param name="keyword" value="${filterKeyword}" /></c:if>
                         <c:if test="${not empty filterStatus}"><c:param name="status" value="${filterStatus}" /></c:if>
+                        <c:if test="${not empty filterPaymentMethod}"><c:param name="paymentMethod" value="${filterPaymentMethod}" /></c:if>
+                        <c:if test="${not empty filterPaymentStatus}"><c:param name="paymentStatus" value="${filterPaymentStatus}" /></c:if>
                         <c:if test="${currentPage > 1}"><c:param name="page" value="${currentPage}" /></c:if>
                     </c:url>
                     <a href="<c:out value='${closeDetailUrl}' />" class="btn btn-sm btn-secondary">
@@ -306,7 +317,31 @@
                                 </c:choose>
                             </span>
                         </div>
-                        <div class="order-meta-box order-meta-full">
+                        <div class="order-meta-box">
+                            <span class="order-meta-label">Phương thức &amp; Trạng thái thanh toán</span>
+                            <div class="pay-meta-row">
+                                <c:choose>
+                                    <c:when test="${selectedOrder.paymentMethod == 'BANK_TRANSFER'}">
+                                        <span class="status-badge pay-method-bank">Chuyển khoản (QR)</span>
+                                    </c:when>
+                                    <c:otherwise>
+                                        <span class="status-badge pay-method-cod">COD</span>
+                                    </c:otherwise>
+                                </c:choose>
+                                <c:choose>
+                                    <c:when test="${selectedOrder.paymentStatus == 'PAID'}">
+                                        <span class="status-badge pay-st-paid">Đã thanh toán (PAID)</span>
+                                    </c:when>
+                                    <c:otherwise>
+                                        <span class="status-badge pay-st-unpaid">Chưa thanh toán (UNPAID)</span>
+                                    </c:otherwise>
+                                </c:choose>
+                            </div>
+                            <c:if test="${selectedOrder.paymentMethod == 'BANK_TRANSFER'}">
+                                <span class="user-meta-sub">Nội dung đối chiếu: <strong>CORETECH-<c:out value="${selectedOrder.orderId}" /></strong></span>
+                            </c:if>
+                        </div>
+                        <div class="order-meta-box">
                             <span class="order-meta-label">Địa chỉ giao hàng</span>
                             <strong class="order-meta-val"><c:out value="${selectedOrder.shippingAddress}" /></strong>
                         </div>
@@ -366,6 +401,38 @@
                             </tfoot>
                         </table>
                     </div>
+
+                    <!-- Khối Xác nhận thanh toán (hiển thị khi đơn UNPAID và chưa bị hủy) -->
+                    <c:if test="${selectedOrder.paymentConfirmable}">
+                        <fmt:formatNumber var="formattedConfirmAmount" value="${selectedOrder.finalAmount}" type="number" groupingUsed="true" maxFractionDigits="0" />
+                        <div class="payment-confirm-bar">
+                            <div class="payment-confirm-info">
+                                <strong class="payment-confirm-title">Xác nhận thanh toán cho đơn #<c:out value="${selectedOrder.orderId}" /></strong>
+                                <span class="user-meta-sub">
+                                    <c:choose>
+                                        <c:when test="${selectedOrder.bankTransfer}">
+                                            Đơn chuyển khoản (nội dung <strong>CORETECH-<c:out value="${selectedOrder.orderId}" /></strong>) cần xác nhận đã nhận tiền trước khi hoàn thành đơn.
+                                        </c:when>
+                                        <c:otherwise>
+                                            Bạn có thể xác nhận đã thu tiền COD ngay hoặc hệ thống sẽ tự đánh dấu PAID khi hoàn thành đơn.
+                                        </c:otherwise>
+                                    </c:choose>
+                                </span>
+                            </div>
+                            <form class="inline-form js-confirm-payment-form"
+                                  method="post"
+                                  action="${pageContext.request.contextPath}/staff/sales/orders"
+                                  data-order-id="<c:out value='${selectedOrder.orderId}' />"
+                                  data-order-amount="<c:out value='${formattedConfirmAmount}' /> ₫">
+                                <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
+                                <input type="hidden" name="action" value="confirm_payment">
+                                <input type="hidden" name="orderId" value="<c:out value='${selectedOrder.orderId}' />">
+                                <button type="submit" class="btn btn-confirm-pay">
+                                    Xác nhận đã thanh toán
+                                </button>
+                            </form>
+                        </div>
+                    </c:if>
 
                     <!-- Thanh thao tác theo đúng Vai trò + Trạng thái hiện tại -->
                     <div class="order-action-bar">
@@ -486,7 +553,7 @@
         <!-- Thanh lọc & tìm kiếm (GET) -->
         <section class="card filter-card" aria-label="Bộ lọc đơn hàng">
             <div class="card-body">
-                <form class="sales-filter-form" method="get" action="${pageContext.request.contextPath}/staff/sales/orders">
+                <form class="sales-filter-form sales-filter-form-payment" method="get" action="${pageContext.request.contextPath}/staff/sales/orders">
                     <div class="filter-field">
                         <label for="filter_keyword" class="form-label">Tìm theo mã đơn, khách hàng hoặc địa chỉ</label>
                         <input type="text"
@@ -499,21 +566,39 @@
                     </div>
 
                     <div class="filter-field">
-                        <label for="filter_status" class="form-label">Trạng thái đơn hàng</label>
+                        <label for="filter_status" class="form-label">Trạng thái đơn</label>
                         <select id="filter_status" name="status" class="form-control">
-                            <option value="">-- Tất cả trạng thái --</option>
-                            <option value="PENDING_APPROVAL" <c:if test="${filterStatus == 'PENDING_APPROVAL'}">selected</c:if>>Chờ duyệt đơn lớn (PENDING_APPROVAL)</option>
-                            <option value="PENDING" <c:if test="${filterStatus == 'PENDING'}">selected</c:if>>Chờ xử lý (PENDING)</option>
-                            <option value="CONFIRMED" <c:if test="${filterStatus == 'CONFIRMED'}">selected</c:if>>Đã xác nhận (CONFIRMED)</option>
-                            <option value="SHIPPING" <c:if test="${filterStatus == 'SHIPPING'}">selected</c:if>>Đang giao hàng (SHIPPING)</option>
-                            <option value="COMPLETED" <c:if test="${filterStatus == 'COMPLETED'}">selected</c:if>>Hoàn thành (COMPLETED)</option>
-                            <option value="CANCELLED" <c:if test="${filterStatus == 'CANCELLED'}">selected</c:if>>Đã hủy (CANCELLED)</option>
+                            <option value="">-- Tất cả --</option>
+                            <option value="PENDING_APPROVAL" <c:if test="${filterStatus == 'PENDING_APPROVAL'}">selected</c:if>>Chờ duyệt đơn lớn</option>
+                            <option value="PENDING" <c:if test="${filterStatus == 'PENDING'}">selected</c:if>>Chờ xử lý</option>
+                            <option value="CONFIRMED" <c:if test="${filterStatus == 'CONFIRMED'}">selected</c:if>>Đã xác nhận</option>
+                            <option value="SHIPPING" <c:if test="${filterStatus == 'SHIPPING'}">selected</c:if>>Đang giao hàng</option>
+                            <option value="COMPLETED" <c:if test="${filterStatus == 'COMPLETED'}">selected</c:if>>Hoàn thành</option>
+                            <option value="CANCELLED" <c:if test="${filterStatus == 'CANCELLED'}">selected</c:if>>Đã hủy</option>
+                        </select>
+                    </div>
+
+                    <div class="filter-field">
+                        <label for="filter_payment_method" class="form-label">Phương thức TT</label>
+                        <select id="filter_payment_method" name="paymentMethod" class="form-control">
+                            <option value="">-- Tất cả --</option>
+                            <option value="COD" <c:if test="${filterPaymentMethod == 'COD'}">selected</c:if>>COD</option>
+                            <option value="BANK_TRANSFER" <c:if test="${filterPaymentMethod == 'BANK_TRANSFER'}">selected</c:if>>Chuyển khoản</option>
+                        </select>
+                    </div>
+
+                    <div class="filter-field">
+                        <label for="filter_payment_status" class="form-label">Thanh toán</label>
+                        <select id="filter_payment_status" name="paymentStatus" class="form-control">
+                            <option value="">-- Tất cả --</option>
+                            <option value="UNPAID" <c:if test="${filterPaymentStatus == 'UNPAID'}">selected</c:if>>Chưa thanh toán</option>
+                            <option value="PAID" <c:if test="${filterPaymentStatus == 'PAID'}">selected</c:if>>Đã thanh toán</option>
                         </select>
                     </div>
 
                     <div class="filter-actions">
                         <button type="submit" class="btn btn-primary">Lọc</button>
-                        <a href="${pageContext.request.contextPath}/staff/sales/orders" class="btn btn-secondary">Xóa bộ lọc</a>
+                        <a href="${pageContext.request.contextPath}/staff/sales/orders" class="btn btn-secondary">Xóa lọc</a>
                     </div>
                 </form>
             </div>
@@ -538,6 +623,7 @@
                         <th scope="col">Ngày đặt</th>
                         <th scope="col" class="col-num">SL</th>
                         <th scope="col">Tổng tiền</th>
+                        <th scope="col">Thanh toán</th>
                         <th scope="col">Trạng thái</th>
                         <th scope="col" class="col-actions">Thao tác</th>
                     </tr>
@@ -546,7 +632,7 @@
                     <c:choose>
                         <c:when test="${empty orders}">
                             <tr>
-                                <td colspan="7" class="empty-state">
+                                <td colspan="8" class="empty-state">
                                     Không tìm thấy đơn hàng nào khớp với bộ lọc hiện tại.
                                 </td>
                             </tr>
@@ -557,6 +643,8 @@
                                     <c:param name="id" value="${ord.orderId}" />
                                     <c:if test="${not empty filterKeyword}"><c:param name="keyword" value="${filterKeyword}" /></c:if>
                                     <c:if test="${not empty filterStatus}"><c:param name="status" value="${filterStatus}" /></c:if>
+                                    <c:if test="${not empty filterPaymentMethod}"><c:param name="paymentMethod" value="${filterPaymentMethod}" /></c:if>
+                                    <c:if test="${not empty filterPaymentStatus}"><c:param name="paymentStatus" value="${filterPaymentStatus}" /></c:if>
                                     <c:if test="${currentPage > 1}"><c:param name="page" value="${currentPage}" /></c:if>
                                 </c:url>
                                 <tr class="${ord.status == 'PENDING_APPROVAL' ? 'approval-highlight-row' : ''} ${not empty selectedOrder and selectedOrder.orderId == ord.orderId ? 'is-editing' : ''}">
@@ -582,6 +670,26 @@
                                                 &middot; <c:out value="${ord.promoCode}" />
                                             </div>
                                         </c:if>
+                                    </td>
+                                    <td>
+                                        <div class="status-stack">
+                                            <c:choose>
+                                                <c:when test="${ord.paymentMethod == 'BANK_TRANSFER'}">
+                                                    <span class="status-badge pay-method-bank">Chuyển khoản</span>
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <span class="status-badge pay-method-cod">COD</span>
+                                                </c:otherwise>
+                                            </c:choose>
+                                            <c:choose>
+                                                <c:when test="${ord.paymentStatus == 'PAID'}">
+                                                    <span class="status-badge pay-st-paid">Đã thanh toán</span>
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <span class="status-badge pay-st-unpaid">Chưa thanh toán</span>
+                                                </c:otherwise>
+                                            </c:choose>
+                                        </div>
                                     </td>
                                     <td>
                                         <div class="status-stack">
@@ -654,6 +762,8 @@
                                     <c:url var="prevUrl" value="/staff/sales/orders">
                                         <c:if test="${not empty filterKeyword}"><c:param name="keyword" value="${filterKeyword}" /></c:if>
                                         <c:if test="${not empty filterStatus}"><c:param name="status" value="${filterStatus}" /></c:if>
+                                        <c:if test="${not empty filterPaymentMethod}"><c:param name="paymentMethod" value="${filterPaymentMethod}" /></c:if>
+                                        <c:if test="${not empty filterPaymentStatus}"><c:param name="paymentStatus" value="${filterPaymentStatus}" /></c:if>
                                         <c:param name="page" value="${currentPage - 1}" />
                                     </c:url>
                                     <a href="<c:out value='${prevUrl}' />" class="page-link" aria-label="Trang trước">Trước</a>
@@ -674,6 +784,8 @@
                                         <c:url var="pageUrl" value="/staff/sales/orders">
                                             <c:if test="${not empty filterKeyword}"><c:param name="keyword" value="${filterKeyword}" /></c:if>
                                             <c:if test="${not empty filterStatus}"><c:param name="status" value="${filterStatus}" /></c:if>
+                                            <c:if test="${not empty filterPaymentMethod}"><c:param name="paymentMethod" value="${filterPaymentMethod}" /></c:if>
+                                            <c:if test="${not empty filterPaymentStatus}"><c:param name="paymentStatus" value="${filterPaymentStatus}" /></c:if>
                                             <c:param name="page" value="${pg}" />
                                         </c:url>
                                         <a href="<c:out value='${pageUrl}' />" class="page-link" aria-label="Trang <c:out value='${pg}' />">
@@ -690,6 +802,8 @@
                                     <c:url var="nextUrl" value="/staff/sales/orders">
                                         <c:if test="${not empty filterKeyword}"><c:param name="keyword" value="${filterKeyword}" /></c:if>
                                         <c:if test="${not empty filterStatus}"><c:param name="status" value="${filterStatus}" /></c:if>
+                                        <c:if test="${not empty filterPaymentMethod}"><c:param name="paymentMethod" value="${filterPaymentMethod}" /></c:if>
+                                        <c:if test="${not empty filterPaymentStatus}"><c:param name="paymentStatus" value="${filterPaymentStatus}" /></c:if>
                                         <c:param name="page" value="${currentPage + 1}" />
                                     </c:url>
                                     <a href="<c:out value='${nextUrl}' />" class="page-link" aria-label="Trang sau">Sau</a>
@@ -733,5 +847,6 @@
         }
     })();
 </script>
+<script src="${pageContext.request.contextPath}/assets/js/payment.js?v=2" defer></script>
 </body>
 </html>

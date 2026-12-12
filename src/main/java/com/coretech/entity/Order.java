@@ -33,6 +33,12 @@ public class Order implements Serializable {
     public static final String STATUS_COMPLETED = "COMPLETED";
     public static final String STATUS_CANCELLED = "CANCELLED";
 
+    public static final String PAYMENT_METHOD_COD = "COD";
+    public static final String PAYMENT_METHOD_BANK_TRANSFER = "BANK_TRANSFER";
+
+    public static final String PAYMENT_STATUS_UNPAID = "UNPAID";
+    public static final String PAYMENT_STATUS_PAID = "PAID";
+
     // Ngưỡng đơn lớn tự động chuyển trạng thái chờ Admin duyệt
     public static final BigDecimal APPROVAL_THRESHOLD = new BigDecimal("50000000");
 
@@ -61,6 +67,12 @@ public class Order implements Serializable {
 
     @Column(name = "created_date", nullable = false)
     private LocalDateTime createdDate;
+
+    @Column(name = "payment_method", nullable = false, length = 20)
+    private String paymentMethod = PAYMENT_METHOD_COD;
+
+    @Column(name = "payment_status", nullable = false, length = 20)
+    private String paymentStatus = PAYMENT_STATUS_UNPAID;
 
     // Quan hệ chỉ đọc sang Users phục vụ JPQL, không xung đột cột customer_id
     @ManyToOne(fetch = FetchType.LAZY)
@@ -120,9 +132,30 @@ public class Order implements Serializable {
         this.createdDate = createdDate;
     }
 
-    // Kiểm tra đơn có đang ở trạng thái cho phép khách tự hủy hay không
+    // Kiểm tra đơn có đang ở trạng thái cho phép khách tự hủy hay không (chặn nếu đã thanh toán PAID)
     public boolean isCancellableByCustomer() {
-        return STATUS_PENDING.equals(status) || STATUS_PENDING_APPROVAL.equals(status);
+        return (STATUS_PENDING.equals(status) || STATUS_PENDING_APPROVAL.equals(status))
+                && !PAYMENT_STATUS_PAID.equals(paymentStatus);
+    }
+
+    // Kiểm tra đơn đã được thanh toán hay chưa
+    public boolean isPaid() {
+        return PAYMENT_STATUS_PAID.equals(paymentStatus);
+    }
+
+    // Kiểm tra đơn thanh toán bằng chuyển khoản ngân hàng
+    public boolean isBankTransfer() {
+        return PAYMENT_METHOD_BANK_TRANSFER.equals(paymentMethod);
+    }
+
+    // Kiểm tra nhân viên có thể bấm xác nhận thanh toán hay không (UNPAID và chưa hủy)
+    public boolean isPaymentConfirmable() {
+        return PAYMENT_STATUS_UNPAID.equals(paymentStatus) && !STATUS_CANCELLED.equals(status);
+    }
+
+    // Nội dung chuyển khoản chuẩn hóa gắn theo mã đơn hàng
+    public String getTransferContent() {
+        return "CORETECH-" + orderId;
     }
 
     // Kiểm tra đơn có đang ở trạng thái chờ Admin phê duyệt hay không
@@ -211,6 +244,22 @@ public class Order implements Serializable {
 
     public void setCreatedDate(LocalDateTime createdDate) {
         this.createdDate = createdDate;
+    }
+
+    public String getPaymentMethod() {
+        return paymentMethod;
+    }
+
+    public void setPaymentMethod(String paymentMethod) {
+        this.paymentMethod = paymentMethod;
+    }
+
+    public String getPaymentStatus() {
+        return paymentStatus;
+    }
+
+    public void setPaymentStatus(String paymentStatus) {
+        this.paymentStatus = paymentStatus;
     }
 
     public User getCustomer() {

@@ -29,6 +29,10 @@ import java.util.logging.Logger;
 public class CheckoutServlet extends HttpServlet {
 
     public static final String SESSION_PROMO_CODE_KEY = "checkoutPromoCode";
+    public static final String SESSION_PAYMENT_METHOD_KEY = "checkoutPaymentMethod";
+    public static final String SESSION_FLASH_ERROR_KEY = "checkoutFlashError";
+    public static final String INVALID_PAYMENT_METHOD_MESSAGE =
+            "Phương thức thanh toán không hợp lệ. Vui lòng chọn Thanh toán khi nhận hàng (COD) hoặc Chuyển khoản ngân hàng.";
 
     private static final String CHECKOUT_VIEW = "/WEB-INF/views/client/checkout.jsp";
     private static final int MIN_ADDRESS_LENGTH = 5;
@@ -82,6 +86,12 @@ public class CheckoutServlet extends HttpServlet {
         String activePromoCode = !promoCodeParam.isEmpty()
                 ? promoCodeParam
                 : getSessionPromoCode(session);
+        String activePaymentMethod = getSessionPaymentMethod(session);
+        consumeFlashError(session, request);
+        if (request.getAttribute("error") == null
+                && "invalid_payment_method".equals(request.getParameter("error"))) {
+            request.setAttribute("error", INVALID_PAYMENT_METHOD_MESSAGE);
+        }
 
         try {
             CartServlet.CartHydrationResult hydrated = CartServlet.hydrateCartFromDatabase(sessionCart, productDAO);
@@ -95,10 +105,10 @@ public class CheckoutServlet extends HttpServlet {
                 return;
             }
             PromoResolution promoRes = resolvePromotionForPreview(activePromoCode, session, !promoCodeParam.isEmpty());
-            populateCheckoutAttributes(request, hydrated, "", activePromoCode, promoRes);
+            populateCheckoutAttributes(request, hydrated, "", activePromoCode, activePaymentMethod, promoRes);
         } catch (RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Loi CSDL tai CheckoutServlet (doGet)", e);
-            populateFallbackAttributes(request, "", activePromoCode,
+            populateFallbackAttributes(request, "", activePromoCode, activePaymentMethod,
                     "Hệ thống đang bận hoặc có lỗi dữ liệu khi tải trang đặt hàng, vui lòng thử lại sau.");
         }
 
@@ -124,24 +134,45 @@ public class CheckoutServlet extends HttpServlet {
         String action = trimParam(request.getParameter("action"));
         String rawAddress = request.getParameter("shippingAddress");
         String trimmedAddress = (rawAddress != null) ? rawAddress.trim() : "";
+        String rawPaymentMethod = trimParam(request.getParameter("paymentMethod"));
 
-        // 1. Thao tác áp mã giảm giá (preview tính tiền phía server, giữ nguyên địa chỉ đã nhập)
+        // 1. Thao tác áp mã giảm giá (preview tính tiền phía server, giữ nguyên địa chỉ & phương thức thanh toán đã chọn)
         if ("apply_promo".equals(action)) {
-            handleApplyPromo(request, response, session, sessionCart, trimmedAddress);
+            String preservedPayment = resolvePreservedPaymentMethod(rawPaymentMethod, session);
+            handleApplyPromo(request, response, session, sessionCart, trimmedAddress, preservedPayment);
             return;
         }
 
-        // 2. Thao tác gỡ mã giảm giá đang áp dụng
+        // 2. Thao tác gỡ mã giảm giá đang áp dụng (giữ nguyên địa chỉ & phương thức thanh toán đã chọn)
         if ("remove_promo".equals(action)) {
             if (session != null) {
                 session.removeAttribute(SESSION_PROMO_CODE_KEY);
             }
+            String preservedPayment = resolvePreservedPaymentMethod(rawPaymentMethod, session);
             forwardWithPromoFeedback(request, response, session, sessionCart, trimmedAddress,
-                    "", PromoResolution.empty(), "Đã gỡ mã giảm giá.", null);
+                    "", preservedPayment, PromoResolution.empty(), "Đã gỡ mã giảm giá.", null);
             return;
         }
 
-        // 3. Thao tác đặt hàng chính thức: chỉ đọc địa chỉ + mã voucher; tuyệt đối không tin giá/số tiền giảm từ client
+        // 3. Validate paymentMethod theo whitelist chặt (COD / BANK_TRANSFER), bỏ qua hoàn toàn paymentStatus giả mạo từ client
+        String selectedPaymentMethod;
+        if (rawPaymentMethod.isEmpty()) {
+            selectedPaymentMethod = Order.PAYMENT_METHOD_COD;
+        } else {
+            selectedPaymentMethod = OrderDAO.normalizeValidPaymentMethod(rawPaymentMethod);
+            if (selectedPaymentMethod == null) {
+                if (session != null) {
+                    session.setAttribute(SESSION_FLASH_ERROR_KEY, INVALID_PAYMENT_METHOD_MESSAGE);
+                }
+                response.sendRedirect(request.getContextPath() + "/checkout?error=invalid_payment_method");
+                return;
+            }
+        }
+        if (session != null) {
+            session.setAttribute(SESSION_PAYMENT_METHOD_KEY, selectedPaymentMethod);
+        }
+
+        // 4. Thao tác đặt hàng chính thức: chỉ đọc địa chỉ + voucher + paymentMethod; không tin giá hay paymentStatus từ client
         String promoCodeParam = normalizePromoCodeParam(request.getParameter("promoCode"));
         String effectivePromoCode = !promoCodeParam.isEmpty()
                 ? promoCodeParam
@@ -149,21 +180,30 @@ public class CheckoutServlet extends HttpServlet {
 
         String validationError = validateShippingAddress(trimmedAddress);
         if (validationError != null) {
-            forwardWithError(request, response, session, sessionCart, trimmedAddress, effectivePromoCode, validationError);
+            forwardWithError(request, response, session, sessionCart, trimmedAddress,
+                    effectivePromoCode, selectedPaymentMethod, validationError);
             return;
         }
 
         try {
             int orderId;
-            if (effectivePromoCode.isEmpty()) {
-                // Giữ gọi overload 3 tham số khi không có mã để tương thích 100% unit test cũ
-                orderId = orderDAO.placeOrder(currentUser.getUserId(), trimmedAddress, sessionCart);
+            if (Order.PAYMENT_METHOD_COD.equals(selectedPaymentMethod)) {
+                if (effectivePromoCode.isEmpty()) {
+                    // Giữ gọi overload 3 tham số khi COD + không mã để tương thích 100% unit test cũ
+                    orderId = orderDAO.placeOrder(currentUser.getUserId(), trimmedAddress, sessionCart);
+                } else {
+                    orderId = orderDAO.placeOrder(currentUser.getUserId(), trimmedAddress, sessionCart, effectivePromoCode);
+                }
             } else {
-                orderId = orderDAO.placeOrder(currentUser.getUserId(), trimmedAddress, sessionCart, effectivePromoCode);
+                orderId = orderDAO.placeOrder(
+                        currentUser.getUserId(), trimmedAddress, sessionCart,
+                        effectivePromoCode.isEmpty() ? null : effectivePromoCode,
+                        selectedPaymentMethod);
             }
 
             if (orderId <= 0) {
-                forwardWithError(request, response, session, sessionCart, trimmedAddress, effectivePromoCode,
+                forwardWithError(request, response, session, sessionCart, trimmedAddress,
+                        effectivePromoCode, selectedPaymentMethod,
                         "Không thể tạo đơn hàng lúc này, vui lòng thử lại.");
                 return;
             }
@@ -171,13 +211,20 @@ public class CheckoutServlet extends HttpServlet {
             CartServlet.clearCartSession(session);
             if (session != null) {
                 session.removeAttribute(SESSION_PROMO_CODE_KEY);
+                session.removeAttribute(SESSION_PAYMENT_METHOD_KEY);
             }
-            response.sendRedirect(request.getContextPath() + "/checkout?success=1&orderId=" + orderId);
+            if (Order.PAYMENT_METHOD_BANK_TRANSFER.equals(selectedPaymentMethod)) {
+                response.sendRedirect(request.getContextPath() + "/orders?id=" + orderId + "&message=placed_bank_transfer");
+            } else {
+                response.sendRedirect(request.getContextPath() + "/checkout?success=1&orderId=" + orderId);
+            }
         } catch (OrderDAO.OrderBusinessException e) {
-            forwardWithError(request, response, session, sessionCart, trimmedAddress, effectivePromoCode, e.getMessage());
+            forwardWithError(request, response, session, sessionCart, trimmedAddress,
+                    effectivePromoCode, selectedPaymentMethod, e.getMessage());
         } catch (RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Loi CSDL tai CheckoutServlet (doPost)", e);
-            forwardWithError(request, response, session, sessionCart, trimmedAddress, effectivePromoCode,
+            forwardWithError(request, response, session, sessionCart, trimmedAddress,
+                    effectivePromoCode, selectedPaymentMethod,
                     "Hệ thống đang bận hoặc có lỗi dữ liệu khi tạo đơn hàng, vui lòng thử lại sau.");
         }
     }
@@ -186,14 +233,15 @@ public class CheckoutServlet extends HttpServlet {
                                   HttpServletResponse response,
                                   HttpSession session,
                                   Map<Integer, Integer> sessionCart,
-                                  String trimmedAddress) throws ServletException, IOException {
+                                  String trimmedAddress,
+                                  String paymentMethod) throws ServletException, IOException {
         String code = normalizePromoCodeParam(request.getParameter("promoCode"));
         if (code.isEmpty()) {
             if (session != null) {
                 session.removeAttribute(SESSION_PROMO_CODE_KEY);
             }
             forwardWithPromoFeedback(request, response, session, sessionCart, trimmedAddress,
-                    "", PromoResolution.empty(), null, "Vui lòng nhập mã giảm giá trước khi áp dụng.");
+                    "", paymentMethod, PromoResolution.empty(), null, "Vui lòng nhập mã giảm giá trước khi áp dụng.");
             return;
         }
 
@@ -204,19 +252,19 @@ public class CheckoutServlet extends HttpServlet {
                     session.setAttribute(SESSION_PROMO_CODE_KEY, res.appliedPromo.getCode());
                 }
                 forwardWithPromoFeedback(request, response, session, sessionCart, trimmedAddress,
-                        res.appliedPromo.getCode(), res,
+                        res.appliedPromo.getCode(), paymentMethod, res,
                         "Đã áp dụng mã giảm giá \"" + res.appliedPromo.getCode() + "\" thành công.", null);
             } else {
                 if (session != null) {
                     session.removeAttribute(SESSION_PROMO_CODE_KEY);
                 }
                 forwardWithPromoFeedback(request, response, session, sessionCart, trimmedAddress,
-                        code, res, null, res.errorMessage);
+                        code, paymentMethod, res, null, res.errorMessage);
             }
         } catch (RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Loi CSDL tai CheckoutServlet (apply_promo)", e);
             forwardWithPromoFeedback(request, response, session, sessionCart, trimmedAddress,
-                    code, PromoResolution.empty(), null,
+                    code, paymentMethod, PromoResolution.empty(), null,
                     "Không thể kiểm tra mã giảm giá lúc này, vui lòng thử lại sau.");
         }
     }
@@ -243,7 +291,7 @@ public class CheckoutServlet extends HttpServlet {
             request.getRequestDispatcher(CHECKOUT_VIEW).forward(request, response);
         } catch (RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Loi CSDL tai CheckoutServlet (confirmation)", e);
-            populateFallbackAttributes(request, "", "",
+            populateFallbackAttributes(request, "", "", Order.PAYMENT_METHOD_COD,
                     "Không thể tải thông tin xác nhận đơn hàng lúc này, vui lòng thử lại sau.");
             request.getRequestDispatcher(CHECKOUT_VIEW).forward(request, response);
         }
@@ -255,6 +303,7 @@ public class CheckoutServlet extends HttpServlet {
                                           Map<Integer, Integer> sessionCart,
                                           String shippingAddress,
                                           String promoCodeInput,
+                                          String paymentMethod,
                                           PromoResolution promoRes,
                                           String promoSuccess,
                                           String promoError) throws ServletException, IOException {
@@ -263,10 +312,10 @@ public class CheckoutServlet extends HttpServlet {
             if (hydrated.modified) {
                 CartServlet.syncCartSession(session, hydrated.cleanedCart);
             }
-            populateCheckoutAttributes(request, hydrated, shippingAddress, promoCodeInput, promoRes);
+            populateCheckoutAttributes(request, hydrated, shippingAddress, promoCodeInput, paymentMethod, promoRes);
         } catch (RuntimeException ex) {
             LOGGER.log(Level.WARNING, "Khong the tai lai tom tat gio hang khi ap ma voucher", ex);
-            populateFallbackAttributes(request, shippingAddress, promoCodeInput,
+            populateFallbackAttributes(request, shippingAddress, promoCodeInput, paymentMethod,
                     "Hệ thống đang bận khi cập nhật giỏ hàng, vui lòng thử lại.");
         }
         if (promoSuccess != null) {
@@ -284,6 +333,7 @@ public class CheckoutServlet extends HttpServlet {
                                   Map<Integer, Integer> sessionCart,
                                   String shippingAddress,
                                   String promoCodeInput,
+                                  String paymentMethod,
                                   String errorMessage) throws ServletException, IOException {
         try {
             CartServlet.CartHydrationResult hydrated = CartServlet.hydrateCartFromDatabase(sessionCart, productDAO);
@@ -291,10 +341,10 @@ public class CheckoutServlet extends HttpServlet {
                 CartServlet.syncCartSession(session, hydrated.cleanedCart);
             }
             PromoResolution promoRes = resolvePromotionForPreview(promoCodeInput, session, false);
-            populateCheckoutAttributes(request, hydrated, shippingAddress, promoCodeInput, promoRes);
+            populateCheckoutAttributes(request, hydrated, shippingAddress, promoCodeInput, paymentMethod, promoRes);
         } catch (RuntimeException ex) {
             LOGGER.log(Level.WARNING, "Khong the tai lai tom tat gio hang sau loi checkout", ex);
-            populateFallbackAttributes(request, shippingAddress, promoCodeInput, errorMessage);
+            populateFallbackAttributes(request, shippingAddress, promoCodeInput, paymentMethod, errorMessage);
         }
         request.setAttribute("error", errorMessage);
         request.getRequestDispatcher(CHECKOUT_VIEW).forward(request, response);
@@ -331,6 +381,7 @@ public class CheckoutServlet extends HttpServlet {
                                             CartServlet.CartHydrationResult hydrated,
                                             String shippingAddress,
                                             String promoCodeInput,
+                                            String paymentMethod,
                                             PromoResolution promoRes) {
         BigDecimal subtotal = hydrated.subtotal != null ? hydrated.subtotal : BigDecimal.ZERO;
         Promotion applied = (promoRes != null) ? promoRes.appliedPromo : null;
@@ -347,6 +398,8 @@ public class CheckoutServlet extends HttpServlet {
         request.setAttribute("shippingAddress", shippingAddress);
         request.setAttribute("promoCode", applied != null ? applied.getCode() : promoCodeInput);
         request.setAttribute("appliedPromo", applied);
+        request.setAttribute("paymentMethod",
+                OrderDAO.normalizeValidPaymentMethod(paymentMethod) != null ? paymentMethod : Order.PAYMENT_METHOD_COD);
         if (promoRes != null && promoRes.errorMessage != null && request.getAttribute("promoError") == null) {
             request.setAttribute("promoError", promoRes.errorMessage);
         }
@@ -356,6 +409,7 @@ public class CheckoutServlet extends HttpServlet {
     private void populateFallbackAttributes(HttpServletRequest request,
                                             String shippingAddress,
                                             String promoCodeInput,
+                                            String paymentMethod,
                                             String errorMessage) {
         request.setAttribute("cartItems", Collections.emptyList());
         request.setAttribute("cartWarnings", Collections.emptyList());
@@ -367,8 +421,46 @@ public class CheckoutServlet extends HttpServlet {
         request.setAttribute("shippingAddress", shippingAddress);
         request.setAttribute("promoCode", promoCodeInput);
         request.setAttribute("appliedPromo", null);
+        request.setAttribute("paymentMethod",
+                OrderDAO.normalizeValidPaymentMethod(paymentMethod) != null ? paymentMethod : Order.PAYMENT_METHOD_COD);
         request.setAttribute("activePromotions", Collections.emptyList());
         request.setAttribute("error", errorMessage);
+    }
+
+    private String resolvePreservedPaymentMethod(String rawPaymentMethod, HttpSession session) {
+        String normalized = OrderDAO.normalizeValidPaymentMethod(rawPaymentMethod);
+        if (normalized != null) {
+            if (session != null) {
+                session.setAttribute(SESSION_PAYMENT_METHOD_KEY, normalized);
+            }
+            return normalized;
+        }
+        return getSessionPaymentMethod(session);
+    }
+
+    private String getSessionPaymentMethod(HttpSession session) {
+        if (session == null) {
+            return Order.PAYMENT_METHOD_COD;
+        }
+        Object stored = session.getAttribute(SESSION_PAYMENT_METHOD_KEY);
+        if (stored instanceof String s) {
+            String normalized = OrderDAO.normalizeValidPaymentMethod(s);
+            if (normalized != null) {
+                return normalized;
+            }
+        }
+        return Order.PAYMENT_METHOD_COD;
+    }
+
+    private void consumeFlashError(HttpSession session, HttpServletRequest request) {
+        if (session == null) {
+            return;
+        }
+        Object flash = session.getAttribute(SESSION_FLASH_ERROR_KEY);
+        if (flash != null) {
+            request.setAttribute("error", flash.toString());
+            session.removeAttribute(SESSION_FLASH_ERROR_KEY);
+        }
     }
 
     private List<Promotion> loadActivePromotionsSafe() {

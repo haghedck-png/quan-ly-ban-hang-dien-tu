@@ -429,4 +429,94 @@ class OrderDAOTest {
             restoreStock(9, origStock9);
         }
     }
+
+    @Test
+    void paymentMethodVaConfirmPaymentVaRangBuocCheoHoanThanhVaChanKhachHuyDonPaid() {
+        Product p9Before = productDAO.findById(9);
+        assertNotNull(p9Before);
+        int origStock9 = p9Before.getStockQuantity();
+        long countBefore = countAllOrders();
+
+        int codOrderId = -1;
+        int bankOrderId = -1;
+        int cancelledOrderId = -1;
+        int paidCustomerOrderId = -1;
+
+        try {
+            // 1. Từ chối payment_method ngoài whitelist (CRYPTO / FREE) -> rollback, không tạo đơn, không trừ kho
+            for (String badMethod : List.of("CRYPTO", "FREE", "VNPAY")) {
+                assertThrows(OrderDAO.OrderBusinessException.class,
+                        () -> orderDAO.placeOrder(5, "12 Nguyễn Huệ, TP.HCM", Map.of(9, 1), null, badMethod));
+            }
+            assertEquals(countBefore, countAllOrders());
+            assertEquals(origStock9, productDAO.findById(9).getStockQuantity());
+
+            // 2. Đặt đơn COD -> mặc định UNPAID; đẩy CONFIRMED -> SHIPPING -> COMPLETED tự động chuyển PAID
+            codOrderId = orderDAO.placeOrder(5, "12 Nguyễn Huệ, TP.HCM", Map.of(9, 1), null, Order.PAYMENT_METHOD_COD);
+            Order codOrder = orderDAO.findByIdForStaff(codOrderId);
+            assertNotNull(codOrder);
+            assertEquals(Order.PAYMENT_METHOD_COD, codOrder.getPaymentMethod());
+            assertEquals(Order.PAYMENT_STATUS_UNPAID, codOrder.getPaymentStatus());
+
+            assertTrue(orderDAO.updateOrderStatus(codOrderId, Order.STATUS_CONFIRMED, 2, false));
+            assertTrue(orderDAO.updateOrderStatus(codOrderId, Order.STATUS_SHIPPING, 2, false));
+            assertEquals(Order.PAYMENT_STATUS_UNPAID, orderDAO.findByIdForStaff(codOrderId).getPaymentStatus());
+            assertTrue(orderDAO.updateOrderStatus(codOrderId, Order.STATUS_COMPLETED, 2, false));
+            Order codCompleted = orderDAO.findByIdForStaff(codOrderId);
+            assertEquals(Order.STATUS_COMPLETED, codCompleted.getStatus());
+            assertEquals(Order.PAYMENT_STATUS_PAID, codCompleted.getPaymentStatus(),
+                    "Đơn COD khi hoàn thành phải tự động chuyển sang PAID");
+
+            // 3. Đặt đơn BANK_TRANSFER -> luôn ép UNPAID; chuyển SHIPPING -> COMPLETED khi UNPAID phải bị chặn
+            bankOrderId = orderDAO.placeOrder(5, "12 Nguyễn Huệ, TP.HCM", Map.of(9, 1), null, Order.PAYMENT_METHOD_BANK_TRANSFER);
+            Order bankOrder = orderDAO.findByIdAndUserId(bankOrderId, 5);
+            assertNotNull(bankOrder);
+            assertEquals(Order.PAYMENT_METHOD_BANK_TRANSFER, bankOrder.getPaymentMethod());
+            assertEquals(Order.PAYMENT_STATUS_UNPAID, bankOrder.getPaymentStatus());
+
+            // Lọc nhân viên theo paymentMethod & paymentStatus tìm thấy đúng đơn BANK_TRANSFER + UNPAID
+            assertTrue(orderDAO.countAllFiltered("#" + bankOrderId, null, Order.PAYMENT_METHOD_BANK_TRANSFER, Order.PAYMENT_STATUS_UNPAID) == 1L);
+
+            assertTrue(orderDAO.updateOrderStatus(bankOrderId, Order.STATUS_CONFIRMED, 2, false));
+            assertTrue(orderDAO.updateOrderStatus(bankOrderId, Order.STATUS_SHIPPING, 2, false));
+
+            int finalBankId = bankOrderId;
+            OrderDAO.OrderBusinessException exUnpaidComplete = assertThrows(
+                    OrderDAO.OrderBusinessException.class,
+                    () -> orderDAO.updateOrderStatus(finalBankId, Order.STATUS_COMPLETED, 2, false));
+            assertTrue(exUnpaidComplete.getMessage().contains("chưa được xác nhận thanh toán"));
+            assertEquals(Order.STATUS_SHIPPING, orderDAO.findByIdForStaff(bankOrderId).getStatus());
+
+            // Xác nhận thanh toán -> PAID, gọi lại lần 2 bị chặn; sau đó COMPLETED thành công
+            assertTrue(orderDAO.confirmPayment(bankOrderId, 2));
+            assertEquals(Order.PAYMENT_STATUS_PAID, orderDAO.findByIdForStaff(bankOrderId).getPaymentStatus());
+            assertThrows(OrderDAO.OrderBusinessException.class, () -> orderDAO.confirmPayment(finalBankId, 2));
+            assertTrue(orderDAO.updateOrderStatus(bankOrderId, Order.STATUS_COMPLETED, 2, false));
+            assertEquals(Order.STATUS_COMPLETED, orderDAO.findByIdForStaff(bankOrderId).getStatus());
+
+            // 4. Đơn đã CANCELLED -> chặn confirmPayment
+            cancelledOrderId = orderDAO.placeOrder(5, "12 Nguyễn Huệ, TP.HCM", Map.of(9, 1), null, Order.PAYMENT_METHOD_BANK_TRANSFER);
+            assertTrue(orderDAO.updateOrderStatus(cancelledOrderId, Order.STATUS_CANCELLED, 2, false));
+            int finalCancelledId = cancelledOrderId;
+            assertThrows(OrderDAO.OrderBusinessException.class, () -> orderDAO.confirmPayment(finalCancelledId, 2));
+
+            // 5. Khách hàng tự hủy đơn PENDING đã được xác nhận PAID -> bị chặn và giữ nguyên tồn kho
+            paidCustomerOrderId = orderDAO.placeOrder(5, "12 Nguyễn Huệ, TP.HCM", Map.of(9, 1), null, Order.PAYMENT_METHOD_BANK_TRANSFER);
+            int stockAfterPlace = productDAO.findById(9).getStockQuantity();
+            assertTrue(orderDAO.confirmPayment(paidCustomerOrderId, 2));
+            int finalPaidCustomerId = paidCustomerOrderId;
+            OrderDAO.OrderBusinessException exPaidCancel = assertThrows(
+                    OrderDAO.OrderBusinessException.class,
+                    () -> orderDAO.cancelOrderByCustomer(finalPaidCustomerId, 5));
+            assertTrue(exPaidCancel.getMessage().contains("hoàn tiền"));
+            assertEquals(Order.STATUS_PENDING, orderDAO.findByIdAndUserId(paidCustomerOrderId, 5).getStatus());
+            assertEquals(stockAfterPlace, productDAO.findById(9).getStockQuantity());
+        } finally {
+            cleanupTempOrder(codOrderId);
+            cleanupTempOrder(bankOrderId);
+            cleanupTempOrder(cancelledOrderId);
+            cleanupTempOrder(paidCustomerOrderId);
+            restoreStock(9, origStock9);
+        }
+    }
 }

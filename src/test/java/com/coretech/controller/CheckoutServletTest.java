@@ -236,6 +236,66 @@ class CheckoutServletTest {
         assertNull(sessionAttrs.get(CheckoutServlet.SESSION_PROMO_CODE_KEY));
     }
 
+    @Test
+    void doPost_paymentMethodWhitelist_boQuaPaymentStatusGiaVaRedirectBankTransferVeOrders() throws Exception {
+        StubProductDAO pDao = new StubProductDAO();
+        pDao.byId.put(9, new Product(9, 4, "Chuột Logitech G102", "8000 DPI", new BigDecimal("400000"), 50, true));
+        StubOrderDAO oDao = new StubOrderDAO();
+        oDao.nextOrderId = 303;
+
+        LocalDate today = LocalDate.now();
+        StubPromotionDAO promoDao = new StubPromotionDAO();
+        promoDao.byCode.put("WELCOME10", new Promotion(1, "WELCOME10", Promotion.TYPE_PERCENT,
+                new BigDecimal("10"), today.minusDays(1), today.plusDays(10)));
+
+        // 1. Từ chối paymentMethod ngoài whitelist (CRYPTO / FREE) -> PRG redirect + flash error, không tạo đơn
+        for (String badMethod : List.of("CRYPTO", "FREE")) {
+            Map<String, Object> sessBad = new HashMap<>();
+            sessBad.put("currentUser", sampleCustomer(5, "khach01", "Nguyễn Văn An"));
+            sessBad.put(CartServlet.SESSION_CART_KEY, new LinkedHashMap<>(Map.of(9, 1)));
+            ServletHarness hBad = new ServletHarness(Map.of(
+                    "action", "place_order",
+                    "shippingAddress", "12 Nguyễn Huệ, Quận 1, TP.HCM",
+                    "paymentMethod", badMethod
+            ), sessBad);
+            new CheckoutServlet(pDao, oDao, promoDao).doPost(hBad.request, hBad.response);
+            assertEquals("/QLBHDT/checkout?error=invalid_payment_method", hBad.redirectedTo.get());
+            assertEquals(CheckoutServlet.INVALID_PAYMENT_METHOD_MESSAGE,
+                    sessBad.get(CheckoutServlet.SESSION_FLASH_ERROR_KEY));
+            assertFalse(oDao.placeOrderCalled, "Không được gọi placeOrder với paymentMethod=" + badMethod);
+        }
+
+        // 2. Áp mã voucher phải giữ nguyên paymentMethod=BANK_TRANSFER và shippingAddress
+        Map<String, Object> sessBank = new HashMap<>();
+        sessBank.put("currentUser", sampleCustomer(5, "khach01", "Nguyễn Văn An"));
+        sessBank.put(CartServlet.SESSION_CART_KEY, new LinkedHashMap<>(Map.of(9, 2)));
+        ServletHarness hApply = new ServletHarness(Map.of(
+                "action", "apply_promo",
+                "promoCode", "WELCOME10",
+                "shippingAddress", "12 Nguyễn Huệ, Q1",
+                "paymentMethod", "BANK_TRANSFER"
+        ), sessBank);
+        new CheckoutServlet(pDao, oDao, promoDao).doPost(hApply.request, hApply.response);
+        assertEquals("BANK_TRANSFER", hApply.reqAttrs.get("paymentMethod"));
+        assertEquals("12 Nguyễn Huệ, Q1", hApply.reqAttrs.get("shippingAddress"));
+
+        // 3. Đặt đơn BANK_TRANSFER kèm tham số giả paymentStatus=PAID -> vẫn gọi placeOrder với BANK_TRANSFER và redirect về /orders?id=303
+        Map<String, String> bankParams = new HashMap<>();
+        bankParams.put("action", "place_order");
+        bankParams.put("shippingAddress", "12 Nguyễn Huệ, Quận 1, TP.HCM");
+        bankParams.put("paymentMethod", "bank_transfer");
+        bankParams.put("paymentStatus", "PAID");
+        ServletHarness hBank = new ServletHarness(bankParams, sessBank);
+        new CheckoutServlet(pDao, oDao, promoDao).doPost(hBank.request, hBank.response);
+
+        assertTrue(oDao.placeOrderCalled);
+        assertEquals(Order.PAYMENT_METHOD_BANK_TRANSFER, oDao.capturedPaymentMethod);
+        assertEquals("WELCOME10", oDao.capturedPromoCode);
+        assertEquals("/QLBHDT/orders?id=303&message=placed_bank_transfer", hBank.redirectedTo.get());
+        assertNull(sessBank.get(CartServlet.SESSION_CART_KEY));
+        assertNull(sessBank.get(CheckoutServlet.SESSION_PAYMENT_METHOD_KEY));
+    }
+
     private static class StubPromotionDAO extends PromotionDAO {
         final Map<String, Promotion> byCode = new HashMap<>();
 
@@ -266,21 +326,29 @@ class CheckoutServletTest {
         String capturedAddress;
         Map<Integer, Integer> capturedCart;
         String capturedPromoCode;
+        String capturedPaymentMethod;
         int nextOrderId = 100;
         RuntimeException throwOnPlace;
 
         @Override
         public int placeOrder(int userId, String shippingAddress, Map<Integer, Integer> productQuantities) {
-            return placeOrder(userId, shippingAddress, productQuantities, null);
+            return placeOrder(userId, shippingAddress, productQuantities, null, Order.PAYMENT_METHOD_COD);
         }
 
         @Override
         public int placeOrder(int userId, String shippingAddress, Map<Integer, Integer> productQuantities, String promoCode) {
+            return placeOrder(userId, shippingAddress, productQuantities, promoCode, Order.PAYMENT_METHOD_COD);
+        }
+
+        @Override
+        public int placeOrder(int userId, String shippingAddress, Map<Integer, Integer> productQuantities,
+                              String promoCode, String paymentMethod) {
             placeOrderCalled = true;
             capturedUserId = userId;
             capturedAddress = shippingAddress;
             capturedCart = new LinkedHashMap<>(productQuantities);
             capturedPromoCode = promoCode;
+            capturedPaymentMethod = paymentMethod;
             if (throwOnPlace != null) {
                 throw throwOnPlace;
             }

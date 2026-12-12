@@ -91,6 +91,12 @@ CREATE TABLE Orders (
         CHECK (status IN ('PENDING', 'PENDING_APPROVAL', 'CONFIRMED', 'SHIPPING', 'COMPLETED', 'CANCELLED')),
     shipping_address NVARCHAR(255) NOT NULL,
     created_date     DATETIME NOT NULL DEFAULT GETDATE(),
+    payment_method   VARCHAR(20) NOT NULL
+        CONSTRAINT DF_Orders_PaymentMethod DEFAULT 'COD'
+        CONSTRAINT CK_Orders_PaymentMethod CHECK (payment_method IN ('COD', 'BANK_TRANSFER')),
+    payment_status   VARCHAR(20) NOT NULL
+        CONSTRAINT DF_Orders_PaymentStatus DEFAULT 'UNPAID'
+        CONSTRAINT CK_Orders_PaymentStatus CHECK (payment_status IN ('UNPAID', 'PAID')),
     CONSTRAINT FK_Orders_Customer FOREIGN KEY (customer_id) REFERENCES Users(user_id),
     CONSTRAINT FK_Orders_Staff    FOREIGN KEY (staff_id)    REFERENCES Users(user_id),
     CONSTRAINT FK_Orders_Promo    FOREIGN KEY (promo_id)    REFERENCES Promotions(promo_id)
@@ -231,6 +237,9 @@ INSERT INTO Orders (customer_id, staff_id, promo_id, order_channel, status, ship
 (6, 2,    2,    'ONLINE', 'SHIPPING',         N'45 Lê Lợi, Quận 3, TP.HCM',     '20261125'),  -- 4
 (5, NULL, NULL, 'ONLINE', 'PENDING',          N'12 Nguyễn Huệ, Quận 1, TP.HCM', '20261127'),  -- 5
 (6, NULL, NULL, 'ONLINE', 'PENDING_APPROVAL', N'45 Lê Lợi, Quận 3, TP.HCM',     '20261127');  -- 6 (đơn lớn chờ Admin duyệt)
+
+-- Đơn hàng mẫu đã hoàn thành mặc định đã thanh toán
+UPDATE Orders SET payment_status = 'PAID' WHERE status = 'COMPLETED' AND payment_status = 'UNPAID';
 
 -- Chi tiết đơn hàng (id 1 đến 10)
 INSERT INTO OrderDetails (order_id, product_id, quantity, unit_price) VALUES

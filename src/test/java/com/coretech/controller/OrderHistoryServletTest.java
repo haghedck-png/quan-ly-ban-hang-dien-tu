@@ -171,9 +171,57 @@ class OrderHistoryServletTest {
         assertEquals("/QLBHDT/orders?error=system_error", hPost.redirectedTo.get());
     }
 
+    @Test
+    void doPost_huyDonDaPaid_biChanVaFlashThongBaoHoanTien() throws Exception {
+        StubOrderDAO dao = new StubOrderDAO();
+        Order paidOrder = new Order(77, 5, null, null, Order.CHANNEL_ONLINE, Order.STATUS_PENDING,
+                "12 Nguyễn Huệ", LocalDateTime.now());
+        paidOrder.setPaymentMethod(Order.PAYMENT_METHOD_BANK_TRANSFER);
+        paidOrder.setPaymentStatus(Order.PAYMENT_STATUS_PAID);
+        dao.allOrders.add(paidOrder);
+        dao.throwOnCancel = new OrderDAO.OrderBusinessException(
+                "Đơn hàng #77 đã được thanh toán nên không thể tự hủy. Vui lòng liên hệ nhân viên bán hàng để được hỗ trợ hoàn tiền.");
+
+        Map<String, Object> session = new HashMap<>();
+        session.put("currentUser", customer(5, "khach01", "Nguyễn Văn An"));
+
+        ServletHarness hPost = new ServletHarness(Map.of("action", "cancel", "orderId", "77"), session);
+        new OrderHistoryServlet(dao).doPost(hPost.request, hPost.response);
+        assertEquals("/QLBHDT/orders?id=77&error=paid_cannot_cancel", hPost.redirectedTo.get());
+        assertTrue(String.valueOf(session.get(OrderHistoryServlet.SESSION_FLASH_ERROR_KEY)).contains("hoàn tiền"));
+
+        // doGet tiếp theo đọc flash error từ session và xóa sau khi hiển thị
+        dao.throwOnCancel = null;
+        ServletHarness hGet = new ServletHarness(Map.of("id", "77", "error", "paid_cannot_cancel"), session);
+        new OrderHistoryServlet(dao).doGet(hGet.request, hGet.response);
+        assertTrue(String.valueOf(hGet.reqAttrs.get("error")).contains("hoàn tiền"));
+        assertNull(session.get(OrderHistoryServlet.SESSION_FLASH_ERROR_KEY));
+    }
+
+    @Test
+    void doGet_donCuThieuNgayHoacKhongCoSanPham_anToanKhongNull() throws Exception {
+        StubOrderDAO dao = new StubOrderDAO();
+        Order legacyOrder = new Order(5, 5, null, null, null, Order.STATUS_PENDING, null, null);
+        legacyOrder.setItems(null);
+        dao.allOrders.add(legacyOrder);
+
+        Map<String, Object> session = new HashMap<>();
+        session.put("currentUser", customer(5, "khach01", "Nguyễn Văn An"));
+
+        ServletHarness hDetail = new ServletHarness(Map.of("id", "5"), session);
+        assertDoesNotThrow(() -> new OrderHistoryServlet(dao).doGet(hDetail.request, hDetail.response));
+        assertEquals("/WEB-INF/views/client/orders.jsp", hDetail.forwardedTo.get());
+        Order selected = (Order) hDetail.reqAttrs.get("selectedOrder");
+        assertNotNull(selected);
+        assertNotNull(selected.getItems());
+        assertTrue(selected.getItems().isEmpty());
+        assertEquals("", hDetail.reqAttrs.get("selectedOrderDate"));
+    }
+
     private static class StubOrderDAO extends OrderDAO {
         final List<Order> allOrders = new ArrayList<>();
         RuntimeException throwOnCall;
+        RuntimeException throwOnCancel;
         int lastCancelOrderId;
         int lastCancelUserId;
 
@@ -208,6 +256,9 @@ class OrderHistoryServletTest {
         public boolean cancelOrderByCustomer(int orderId, int userId) {
             lastCancelOrderId = orderId;
             lastCancelUserId = userId;
+            if (throwOnCancel != null) {
+                throw throwOnCancel;
+            }
             if (throwOnCall != null) {
                 throw throwOnCall;
             }

@@ -1801,3 +1801,92 @@ a.page-link:hover {
     object-position: center;
     display: block;
 }
+
+/* ==========================================================================
+   Badge & thao tác Thanh toán trên nền Dark Navy (staff/orders.jsp)
+   ========================================================================== */
+.sales-filter-form-payment {
+    grid-template-columns: minmax(190px, 1.4fr) minmax(150px, 0.9fr) minmax(140px, 0.8fr) minmax(150px, 0.85fr) auto;
+}
+
+.pay-meta-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+    margin-top: 2px;
+}
+
+.pay-method-cod {
+    background-color: rgba(148, 163, 184, 0.14);
+    border-color: rgba(148, 163, 184, 0.38);
+    color: #E2E8F0;
+}
+
+.pay-method-bank {
+    background-color: var(--info-soft);
+    border-color: var(--info-border);
+    color: var(--info-text);
+}
+
+.pay-st-paid {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: #6EE7B7;
+}
+
+.pay-st-unpaid {
+    background-color: var(--warning-soft);
+    border-color: var(--warning-border);
+    color: var(--warning-text);
+}
+
+.payment-confirm-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+    padding: var(--space-4);
+    margin-bottom: var(--space-4);
+    border-radius: var(--radius-md);
+    background-color: rgba(16, 185, 129, 0.08);
+    border: 1px solid var(--accent-border);
+}
+
+.payment-confirm-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+}
+
+.payment-confirm-title {
+    font-size: 14px;
+    color: #6EE7B7;
+}
+
+.btn-confirm-pay {
+    background-color: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: var(--accent-primary-text);
+}
+
+.btn-confirm-pay:hover {
+    background-color: var(--accent-primary-hover);
+    border-color: var(--accent-primary-hover);
+    color: var(--text-primary);
+}
+
+@media (max-width: 1120px) {
+    .sales-filter-form-payment {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .sales-filter-form-payment {
+        grid-template-columns: 1fr;
+    }
+}

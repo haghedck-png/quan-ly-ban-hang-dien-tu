@@ -1842,7 +1842,7 @@ a.page-link:hover {
 /* Khung Tóm tắt đơn hàng */
 .order-summary-card {
     position: sticky;
-    top: 90px;
+    top: 88px;
 }
 
 .summary-title {
@@ -2660,5 +2660,804 @@ a.page-link:hover {
     .cart-item-thumb-frame {
         width: 80px;
         height: 60px;
+    }
+}
+
+/* ==========================================================================
+   Nâng cấp giao diện Đơn hàng (/orders) & Thanh toán QR (/checkout)
+   Phong cách thương mại điện tử Hybrid sáng sắc nét (thuần CSS)
+   ========================================================================== */
+.orders-page-container {
+    max-width: 1080px;
+    margin: 0 auto;
+}
+
+.badge-with-dot {
+    gap: 6px;
+}
+
+.badge-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background-color: currentColor;
+    flex-shrink: 0;
+}
+
+.order-detail-shell {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin-bottom: var(--space-8);
+}
+
+.order-topbar-card,
+.order-surface-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.order-topbar-card {
+    padding: var(--space-4) var(--space-5);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    flex-wrap: wrap;
+}
+
+.order-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+}
+
+.order-back-btn {
+    padding-left: 10px;
+    padding-right: 12px;
+}
+
+.order-topbar-heading {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.order-topbar-date {
+    font-size: 13px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.order-topbar-badges {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+/* Order Status Stepper (4 mốc ngang, thuần CSS) */
+.order-stepper {
+    list-style: none;
+    margin: 0;
+    padding: var(--space-5) var(--space-6);
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-default);
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-2);
+}
+
+.stepper-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: var(--space-2);
+    color: var(--text-muted);
+}
+
+.stepper-item::after {
+    content: "";
+    position: absolute;
+    top: 19px;
+    left: calc(50% + 22px);
+    width: calc(100% - 44px);
+    height: 2px;
+    background-color: var(--border-default);
+}
+
+.stepper-item:last-child::after {
+    display: none;
+}
+
+.stepper-node {
+    position: relative;
+    z-index: 1;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background-color: var(--bg-surface-subtle);
+    border: 2px solid var(--border-default);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.stepper-node .ui-icon {
+    width: 17px;
+    height: 17px;
+}
+
+.stepper-label {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.stepper-item.is-done::after {
+    background-color: var(--accent-bright);
+}
+
+.stepper-item.is-done .stepper-node {
+    background-color: var(--accent-bright);
+    border-color: var(--accent-bright);
+    color: #FFFFFF;
+}
+
+.stepper-item.is-done .stepper-label {
+    color: var(--text-primary);
+}
+
+.stepper-item.is-active .stepper-node {
+    background-color: var(--accent-soft);
+    border-color: var(--accent-bright);
+    color: var(--accent-primary);
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.16);
+}
+
+.stepper-item.is-done.is-active .stepper-node {
+    background-color: var(--accent-bright);
+    color: #FFFFFF;
+}
+
+.stepper-item.is-active .stepper-label {
+    color: var(--accent-primary-hover);
+    font-weight: 700;
+}
+
+.stepper-item.is-approval .stepper-node {
+    background-color: #FFFBEB;
+    border-color: #D97706;
+    color: #D97706;
+    box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.16);
+}
+
+.stepper-item.is-approval .stepper-label {
+    color: #B45309;
+    font-weight: 700;
+}
+
+.order-cancelled-banner {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    border-radius: 14px;
+    background-color: #FEF2F2;
+    border: 1px solid #FECACA;
+    color: #B91C1C;
+}
+
+.order-cancelled-banner .ui-icon {
+    width: 22px;
+    height: 22px;
+}
+
+.order-cancelled-banner p {
+    margin: 2px 0 0;
+    font-size: 13.5px;
+    color: #991B1B;
+}
+
+/* Khối thông tin đơn hàng */
+.order-surface-card {
+    padding: var(--space-5) var(--space-6);
+}
+
+.order-info-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-5);
+}
+
+.order-info-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.order-info-address {
+    grid-column: span 2;
+}
+
+.order-info-label {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-muted);
+}
+
+.order-info-value {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+    word-break: break-word;
+}
+
+/* Khối Hướng dẫn chuyển khoản MB Bank + QR thật */
+.transfer-card {
+    border-color: #A7F3D0;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FAFFFD 100%);
+}
+
+.transfer-grid {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 28px;
+    align-items: center;
+}
+
+.transfer-qr-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.transfer-qr-frame {
+    width: 100%;
+    padding: 12px;
+    border-radius: 14px;
+    border: 1px solid #CBD5E1;
+    background-color: #FFFFFF;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+}
+
+.transfer-qr-img {
+    width: 100%;
+    height: auto;
+    display: block;
+    object-fit: contain;
+    border-radius: 8px;
+}
+
+.transfer-qr-caption {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.transfer-detail-col {
+    min-width: 0;
+}
+
+.transfer-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: var(--radius-pill);
+    background-color: #ECFDF5;
+    border: 1px solid #A7F3D0;
+    color: #047857;
+    font-size: 12px;
+    font-weight: 700;
+    margin-bottom: var(--space-2);
+}
+
+.transfer-title {
+    margin: 0 0 var(--space-3);
+    font-size: 17px;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.transfer-rows {
+    display: flex;
+    flex-direction: column;
+}
+
+.transfer-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--border-default);
+}
+
+.transfer-row:last-child {
+    border-bottom: none;
+}
+
+.transfer-rows-compact .transfer-row {
+    padding: 8px 0;
+}
+
+.transfer-row-label {
+    font-size: 13.5px;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.transfer-row-value {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.transfer-row-action {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+.transfer-mono {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: 0.02em;
+}
+
+.transfer-mono-inline {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #047857;
+    background-color: #ECFDF5;
+    padding: 1px 6px;
+    border-radius: 4px;
+}
+
+.transfer-amount-highlight {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #059669;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+}
+
+.transfer-row-code {
+    padding-top: 12px;
+    padding-bottom: 4px;
+}
+
+.transfer-code-highlight {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: 8px 10px 8px 14px;
+    border-radius: 10px;
+    background-color: #ECFDF5;
+    border: 1.5px dashed #10B981;
+}
+
+.transfer-mono-accent {
+    color: #047857;
+    font-size: 15px;
+}
+
+.btn-copy-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 4px 10px;
+    border-radius: 7px;
+    border: 1px solid #CBD5E1;
+    background-color: #FFFFFF;
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
+}
+
+.btn-copy-inline:hover {
+    background-color: #F1F5F9;
+    border-color: #94A3B8;
+}
+
+.btn-copy-primary {
+    background-color: #10B981;
+    border-color: #10B981;
+    color: #FFFFFF;
+}
+
+.btn-copy-primary:hover {
+    background-color: #059669;
+    border-color: #059669;
+    color: #FFFFFF;
+}
+
+.btn-copy-inline.is-copied {
+    background-color: #047857;
+    border-color: #047857;
+    color: #FFFFFF;
+}
+
+.copy-icon {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+    stroke-width: 2;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+}
+
+.transfer-info-callout {
+    margin-top: var(--space-4);
+    padding: 10px 14px;
+    border-radius: 10px;
+    background-color: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.transfer-info-callout .ui-icon {
+    width: 17px;
+    height: 17px;
+    color: #059669;
+    margin-top: 2px;
+}
+
+/* Bảng sản phẩm trong chi tiết đơn hàng + cột thumbnail 56x42 */
+.order-section-heading {
+    margin: 0 0 var(--space-4);
+    font-size: 16.5px;
+    font-weight: 800;
+    color: var(--text-primary);
+}
+
+.order-item-product {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 200px;
+}
+
+.order-item-thumb-wrap {
+    width: 56px;
+    height: 42px;
+    flex-shrink: 0;
+    border-radius: 6px;
+    border: 1px solid var(--border-default);
+    background-color: #F8FAFC;
+    padding: 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.order-item-thumb-img {
+    width: 100%;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    object-position: center;
+    display: block;
+}
+
+.order-item-info {
+    min-width: 0;
+}
+
+.order-items-empty {
+    padding: var(--space-5) var(--space-4);
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.order-totals-wrap {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--border-default);
+}
+
+.order-totals-box {
+    width: 100%;
+    max-width: 340px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.order-totals-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    font-size: 14px;
+    color: var(--text-secondary);
+}
+
+.order-totals-grand {
+    padding-top: 10px;
+    margin-top: 4px;
+    border-top: 1px dashed var(--border-default);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.orders-list-surface {
+    margin-bottom: 0;
+}
+
+/* Khối chọn phương thức thanh toán trên checkout.jsp */
+.payment-fieldset {
+    border: none;
+    margin: 0 0 var(--space-5);
+    padding: 0;
+}
+
+.payment-legend {
+    margin-bottom: var(--space-3);
+    padding: 0;
+}
+
+.payment-option-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+}
+
+.payment-option-card {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border-default);
+    background-color: var(--bg-surface);
+    cursor: pointer;
+    transition: border-color var(--transition-fast), background-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.payment-option-card:hover {
+    border-color: #94A3B8;
+    background-color: #F8FAFC;
+}
+
+.payment-option-card:focus-within {
+    outline: 2px solid var(--accent-bright);
+    outline-offset: 2px;
+}
+
+.payment-option-card.is-selected {
+    border: 2px solid #10B981;
+    background-color: #F0FDF4;
+    box-shadow: 0 2px 8px rgba(16, 185, 129, 0.12);
+}
+
+.payment-radio-input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
+}
+
+.payment-radio-visual {
+    width: 18px;
+    height: 18px;
+    margin-top: 3px;
+    border-radius: 50%;
+    border: 2px solid #CBD5E1;
+    background-color: #FFFFFF;
+    flex-shrink: 0;
+    position: relative;
+    transition: border-color var(--transition-fast);
+}
+
+.payment-option-card.is-selected .payment-radio-visual {
+    border-color: #10B981;
+}
+
+.payment-option-card.is-selected .payment-radio-visual::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border-radius: 50%;
+    background-color: #10B981;
+}
+
+.payment-option-body {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.payment-option-head {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.payment-option-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    background-color: #F1F5F9;
+    border: 1px solid var(--border-default);
+    color: var(--text-primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.payment-option-card.is-selected .payment-option-icon {
+    background-color: #10B981;
+    border-color: #10B981;
+    color: #FFFFFF;
+}
+
+.payment-option-icon .ui-icon {
+    width: 15px;
+    height: 15px;
+}
+
+.payment-option-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-primary);
+    line-height: 1.3;
+}
+
+.payment-option-desc {
+    font-size: 12.5px;
+    color: var(--text-muted);
+    line-height: 1.45;
+}
+
+.checkout-transfer-preview {
+    margin-top: var(--space-4);
+    padding: 18px;
+    border-radius: 14px;
+    border: 1px solid #A7F3D0;
+    background-color: #F8FAFC;
+    display: grid;
+    grid-template-columns: 170px minmax(0, 1fr);
+    gap: 20px;
+    align-items: center;
+}
+
+.checkout-transfer-preview[hidden] {
+    display: none;
+}
+
+.checkout-qr-col {
+    display: flex;
+    justify-content: center;
+}
+
+.checkout-qr-frame {
+    padding: 8px;
+    border-radius: 12px;
+}
+
+/* Badge phương thức & trạng thái thanh toán trên nền sáng (WCAG AA >= 4.5:1) */
+.payment-badge-stack {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+}
+
+.badge-pay-method-cod {
+    background-color: #F1F5F9;
+    border-color: #CBD5E1;
+    color: #334155;
+}
+
+.badge-pay-method-bank {
+    background-color: #EFF6FF;
+    border-color: #BFDBFE;
+    color: #1D4ED8;
+}
+
+.badge-pay-paid {
+    background-color: #ECFDF5;
+    border-color: #A7F3D0;
+    color: #047857;
+}
+
+.badge-pay-unpaid {
+    background-color: #FFFBEB;
+    border-color: #FDE68A;
+    color: #B45309;
+}
+
+@media (max-width: 768px) {
+    .order-info-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .order-info-address {
+        grid-column: 1 / -1;
+    }
+
+    .transfer-grid,
+    .checkout-transfer-preview,
+    .payment-option-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .transfer-qr-frame {
+        max-width: 240px;
+    }
+
+    .checkout-qr-frame {
+        max-width: 190px;
+    }
+
+    .order-stepper {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-4);
+        padding: var(--space-4);
+    }
+
+    .stepper-item::after {
+        display: none;
+    }
+}
+
+@media (max-width: 640px) {
+    .order-info-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .order-surface-card,
+    .order-topbar-card {
+        padding: var(--space-4);
+    }
+
+    .transfer-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+    }
+
+    .transfer-code-highlight {
+        width: 100%;
     }
 }

@@ -152,6 +152,46 @@ class SalesOrderServletTest {
         assertNotNull(hDbGet.reqAttrs.get("error"));
     }
 
+    @Test
+    void doPost_confirmPayment_rbac403ThanhCongVaLoiNghiepVu() throws Exception {
+        StubOrderDAO dao = new StubOrderDAO();
+
+        // CUSTOMER cố gọi confirm_payment -> 403 Forbidden, không gọi DAO
+        ServletHarness hCust = new ServletHarness(
+                Map.of("action", "confirm_payment", "orderId", "5"),
+                sessionWith(userWithRole(5, "CUSTOMER")));
+        new SalesOrderServlet(dao).doPost(hCust.request, hCust.response);
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, hCust.status.get());
+        assertFalse(dao.confirmPaymentCalled);
+
+        // SALES xác nhận thanh toán hợp lệ -> lấy staffId từ session (2), bỏ qua staffId giả (999)
+        ServletHarness hSales = new ServletHarness(
+                Map.of("action", "confirm_payment", "orderId", "5", "staffId", "999"),
+                sessionWith(userWithRole(2, "SALES")));
+        new SalesOrderServlet(dao).doPost(hSales.request, hSales.response);
+        assertEquals("/QLBHDT/staff/sales/orders?id=5&message=payment_confirmed", hSales.redirectedTo.get());
+        assertTrue(dao.confirmPaymentCalled);
+        assertEquals(5, dao.lastConfirmOrderId);
+        assertEquals(2, dao.lastConfirmStaffId);
+
+        // OrderBusinessException khi đơn đã PAID hoặc CANCELLED -> flash error + PRG error=business
+        dao.throwOnConfirm = new OrderDAO.OrderBusinessException("Đơn hàng #5 đã được xác nhận thanh toán trước đó.");
+        Map<String, Object> adminSession = sessionWith(userWithRole(1, "ADMIN"));
+        ServletHarness hBiz = new ServletHarness(
+                Map.of("action", "confirm_payment", "orderId", "5"), adminSession);
+        new SalesOrderServlet(dao).doPost(hBiz.request, hBiz.response);
+        assertEquals("/QLBHDT/staff/sales/orders?id=5&error=business", hBiz.redirectedTo.get());
+        assertEquals("Đơn hàng #5 đã được xác nhận thanh toán trước đó.",
+                adminSession.get(SalesOrderServlet.SESSION_FLASH_ERROR_KEY));
+
+        // PersistenceException -> không văng HTTP 500
+        dao.throwOnConfirm = new PersistenceException("DB failure");
+        ServletHarness hErr = new ServletHarness(
+                Map.of("action", "confirm_payment", "orderId", "5"), sessionWith(userWithRole(1, "ADMIN")));
+        assertDoesNotThrow(() -> new SalesOrderServlet(dao).doPost(hErr.request, hErr.response));
+        assertEquals("/QLBHDT/staff/sales/orders?id=5&error=system_error", hErr.redirectedTo.get());
+    }
+
     private Map<String, Object> sessionWith(User user) {
         Map<String, Object> attrs = new HashMap<>();
         attrs.put("currentUser", user);
@@ -167,8 +207,12 @@ class SalesOrderServletTest {
         String lastNextStatus;
         int lastStaffId;
         boolean lastIsAdmin;
+        boolean confirmPaymentCalled;
+        int lastConfirmOrderId;
+        int lastConfirmStaffId;
         RuntimeException throwOnRead;
         RuntimeException throwOnUpdate;
+        RuntimeException throwOnConfirm;
 
         @Override
         public Map<String, Long> countByStatus() {
@@ -209,6 +253,17 @@ class SalesOrderServletTest {
             lastIsAdmin = isAdmin;
             if (throwOnUpdate != null) {
                 throw throwOnUpdate;
+            }
+            return true;
+        }
+
+        @Override
+        public boolean confirmPayment(int orderId, int staffId) {
+            confirmPaymentCalled = true;
+            lastConfirmOrderId = orderId;
+            lastConfirmStaffId = staffId;
+            if (throwOnConfirm != null) {
+                throw throwOnConfirm;
             }
             return true;
         }

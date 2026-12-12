@@ -13,7 +13,7 @@
             <c:otherwise>Đặt hàng &amp; Thanh toán - CoreTech</c:otherwise>
         </c:choose>
     </title>
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/client.css">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/client.css?v=4">
 </head>
 <body>
 <jsp:include page="_header.jsp">
@@ -65,6 +65,28 @@
                         <div class="confirm-meta-item">
                             <span class="confirm-meta-label">Thời gian tạo</span>
                             <strong class="confirm-meta-value"><c:out value="${orderCreatedDateFormatted}" /></strong>
+                        </div>
+                        <div class="confirm-meta-item">
+                            <span class="confirm-meta-label">Phương thức thanh toán</span>
+                            <strong class="confirm-meta-value">
+                                <c:choose>
+                                    <c:when test="${orderConfirmed.paymentMethod == 'BANK_TRANSFER'}">Chuyển khoản ngân hàng (QR)</c:when>
+                                    <c:otherwise>Thanh toán khi nhận hàng (COD)</c:otherwise>
+                                </c:choose>
+                            </strong>
+                        </div>
+                        <div class="confirm-meta-item">
+                            <span class="confirm-meta-label">Trạng thái thanh toán</span>
+                            <div>
+                                <c:choose>
+                                    <c:when test="${orderConfirmed.paymentStatus == 'PAID'}">
+                                        <span class="badge badge-pay-paid">Đã thanh toán</span>
+                                    </c:when>
+                                    <c:otherwise>
+                                        <span class="badge badge-pay-unpaid">Chưa thanh toán</span>
+                                    </c:otherwise>
+                                </c:choose>
+                            </div>
                         </div>
                         <div class="confirm-meta-item confirm-meta-full">
                             <span class="confirm-meta-label">Địa chỉ giao hàng</span>
@@ -318,9 +340,118 @@
                                 </c:if>
                             </div>
 
-                            <div class="checkout-method-box">
-                                <strong>Hình thức đặt hàng:</strong> Đặt hàng trực tuyến (ONLINE) &middot; Thanh toán khi nhận hàng (COD).
-                            </div>
+                            <c:set var="selectedPayMethod" value="${paymentMethod == 'BANK_TRANSFER' ? 'BANK_TRANSFER' : 'COD'}" />
+                            <c:url var="paymentQrUrl" value="/assets/images/payment-qr.png">
+                                <c:param name="v" value="1" />
+                            </c:url>
+                            <fieldset class="payment-fieldset">
+                                <legend class="filter-label payment-legend">
+                                    Phương thức thanh toán <span class="required-mark" aria-hidden="true">*</span>
+                                </legend>
+                                <div class="payment-option-grid" role="radiogroup" aria-label="Chọn phương thức thanh toán">
+                                    <label class="payment-option-card ${selectedPayMethod == 'COD' ? 'is-selected' : ''}" for="payMethodCod">
+                                        <input type="radio"
+                                               id="payMethodCod"
+                                               name="paymentMethod"
+                                               value="COD"
+                                               class="payment-radio-input"
+                                               <c:if test="${selectedPayMethod == 'COD'}">checked</c:if>>
+                                        <span class="payment-radio-visual" aria-hidden="true"></span>
+                                        <span class="payment-option-body">
+                                            <span class="payment-option-head">
+                                                <span class="payment-option-icon" aria-hidden="true">
+                                                    <svg class="ui-icon" viewBox="0 0 24 24">
+                                                        <rect x="2" y="6" width="20" height="12" rx="2"></rect>
+                                                        <circle cx="12" cy="12" r="2.5"></circle>
+                                                        <path d="M6 12h.01M18 12h.01"></path>
+                                                    </svg>
+                                                </span>
+                                                <span class="payment-option-title">Thanh toán khi nhận hàng (COD)</span>
+                                            </span>
+                                            <span class="payment-option-desc">
+                                                Thanh toán tiền mặt trực tiếp khi nhận hàng.
+                                            </span>
+                                        </span>
+                                    </label>
+
+                                    <label class="payment-option-card ${selectedPayMethod == 'BANK_TRANSFER' ? 'is-selected' : ''}" for="payMethodBank">
+                                        <input type="radio"
+                                               id="payMethodBank"
+                                               name="paymentMethod"
+                                               value="BANK_TRANSFER"
+                                               class="payment-radio-input"
+                                               <c:if test="${selectedPayMethod == 'BANK_TRANSFER'}">checked</c:if>>
+                                        <span class="payment-radio-visual" aria-hidden="true"></span>
+                                        <span class="payment-option-body">
+                                            <span class="payment-option-head">
+                                                <span class="payment-option-icon" aria-hidden="true">
+                                                    <svg class="ui-icon" viewBox="0 0 24 24">
+                                                        <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                                                        <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                                                        <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                                                        <path d="M14 14h3v3h-3zM19 19h2v2h-2zM14 19h3v2h-3zM19 14h2v3h-2z"></path>
+                                                    </svg>
+                                                </span>
+                                                <span class="payment-option-title">Chuyển khoản ngân hàng (QR)</span>
+                                            </span>
+                                            <span class="payment-option-desc">
+                                                Quét mã VietQR 24/7 và nhận mã đối chiếu tự động.
+                                            </span>
+                                        </span>
+                                    </label>
+                                </div>
+
+                                <div id="bankTransferGuide"
+                                     class="checkout-transfer-preview"
+                                     <c:if test="${selectedPayMethod != 'BANK_TRANSFER'}">hidden aria-hidden="true"</c:if>>
+                                    <div class="checkout-qr-col">
+                                        <div class="transfer-qr-frame checkout-qr-frame">
+                                            <img src="<c:out value='${paymentQrUrl}' />"
+                                                 alt="Mã QR MB Bank thanh toán CoreTech"
+                                                 class="transfer-qr-img">
+                                        </div>
+                                    </div>
+                                    <div class="transfer-detail-col">
+                                        <span class="transfer-pill">Chuyển khoản nhanh 24/7</span>
+                                        <div class="transfer-rows transfer-rows-compact">
+                                            <div class="transfer-row">
+                                                <span class="transfer-row-label">Ngân hàng</span>
+                                                <strong class="transfer-row-value">MB Bank (Ngân hàng Quân đội)</strong>
+                                            </div>
+                                            <div class="transfer-row">
+                                                <span class="transfer-row-label">Số tài khoản</span>
+                                                <div class="transfer-row-action">
+                                                    <code class="transfer-mono">0865368918</code>
+                                                    <button type="button"
+                                                            class="btn-copy-inline js-copy-transfer"
+                                                            data-copy-text="0865368918"
+                                                            data-status-target="checkoutCopyStatus"
+                                                            aria-label="Sao chép số tài khoản 0865368918">
+                                                        <svg class="copy-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                                            <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                                                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                                                        </svg>
+                                                        <span class="js-copy-label">Sao chép</span>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <div class="transfer-row">
+                                                <span class="transfer-row-label">Chủ tài khoản</span>
+                                                <strong class="transfer-row-value">HA HUY HOANG</strong>
+                                            </div>
+                                        </div>
+                                        <div class="transfer-info-callout">
+                                            <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                                <circle cx="12" cy="12" r="10"></circle>
+                                                <line x1="12" y1="16" x2="12" y2="12"></line>
+                                                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                                            </svg>
+                                            <span>Mã nội dung chuyển khoản <code class="transfer-mono-inline">CORETECH-&lt;mã đơn&gt;</code> sẽ được cấp ngay sau khi bạn bấm <strong>Xác nhận đặt hàng</strong>.</span>
+                                        </div>
+                                        <p id="checkoutCopyStatus" class="sr-only" role="status" aria-live="polite"></p>
+                                    </div>
+                                </div>
+                            </fieldset>
 
                             <div class="checkout-submit-row">
                                 <button type="submit"
@@ -469,6 +600,7 @@
     </div>
 </main>
 
+<script src="${pageContext.request.contextPath}/assets/js/payment.js?v=2" defer></script>
 <jsp:include page="_footer.jsp" />
 </body>
 </html>

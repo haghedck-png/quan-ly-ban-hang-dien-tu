@@ -23,6 +23,8 @@ import java.util.logging.Logger;
 @WebServlet("/orders")
 public class OrderHistoryServlet extends HttpServlet {
 
+    public static final String SESSION_FLASH_ERROR_KEY = "orderHistoryFlashError";
+
     private static final String ORDERS_VIEW = "/WEB-INF/views/client/orders.jsp";
     private static final DateTimeFormatter ORDER_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final Logger LOGGER = Logger.getLogger(OrderHistoryServlet.class.getName());
@@ -47,15 +49,20 @@ public class OrderHistoryServlet extends HttpServlet {
             return;
         }
 
+        consumeFlashError(session, request);
+
         List<Order> orders = Collections.emptyList();
         Map<Integer, String> orderDates = new HashMap<>();
         Order selectedOrder = null;
         String selectedOrderDate = "";
 
         try {
-            orders = orderDAO.findByUserId(currentUser.getUserId());
+            List<Order> loadedOrders = orderDAO.findByUserId(currentUser.getUserId());
+            orders = (loadedOrders != null) ? loadedOrders : Collections.emptyList();
             for (Order order : orders) {
-                orderDates.put(order.getOrderId(), formatOrderDate(order));
+                if (order != null) {
+                    orderDates.put(order.getOrderId(), formatOrderDate(order));
+                }
             }
 
             String idParam = request.getParameter("id");
@@ -64,11 +71,13 @@ public class OrderHistoryServlet extends HttpServlet {
                 if (orderId == null) {
                     request.setAttribute("error", "Không tìm thấy đơn hàng hoặc bạn không có quyền xem đơn này.");
                 } else {
-                    // Kiểm tra đồng thời order_id và customer_id tại DAO để chống IDOR
                     Order detail = orderDAO.findByIdAndUserId(orderId, currentUser.getUserId());
                     if (detail == null) {
                         request.setAttribute("error", "Không tìm thấy đơn hàng hoặc bạn không có quyền xem đơn này.");
                     } else {
+                        if (detail.getItems() == null) {
+                            detail.setItems(Collections.emptyList());
+                        }
                         selectedOrder = detail;
                         selectedOrderDate = formatOrderDate(detail);
                     }
@@ -118,9 +127,25 @@ public class OrderHistoryServlet extends HttpServlet {
             } else {
                 response.sendRedirect(ctx + "/orders?error=cannot_cancel");
             }
+        } catch (OrderDAO.OrderBusinessException e) {
+            if (session != null) {
+                session.setAttribute(SESSION_FLASH_ERROR_KEY, e.getMessage());
+            }
+            response.sendRedirect(ctx + "/orders?id=" + orderId + "&error=paid_cannot_cancel");
         } catch (RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Loi CSDL tai OrderHistoryServlet (doPost cancel)", e);
             response.sendRedirect(ctx + "/orders?error=system_error");
+        }
+    }
+
+    private void consumeFlashError(HttpSession session, HttpServletRequest request) {
+        if (session == null) {
+            return;
+        }
+        Object flash = session.getAttribute(SESSION_FLASH_ERROR_KEY);
+        if (flash != null) {
+            request.setAttribute("error", flash.toString());
+            session.removeAttribute(SESSION_FLASH_ERROR_KEY);
         }
     }
 

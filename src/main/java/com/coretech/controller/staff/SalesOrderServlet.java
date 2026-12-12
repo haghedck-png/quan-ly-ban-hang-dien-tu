@@ -77,6 +77,8 @@ public class SalesOrderServlet extends HttpServlet {
             keyword = keyword.substring(0, MAX_KEYWORD_LENGTH);
         }
         String filterStatus = normalizeFilterStatus(request.getParameter("status"));
+        String filterPaymentMethod = normalizeFilterPaymentMethod(request.getParameter("paymentMethod"));
+        String filterPaymentStatus = normalizeFilterPaymentStatus(request.getParameter("paymentStatus"));
         int currentPage = parsePage(request.getParameter("page"));
 
         boolean isAdmin = AuthFilter.ROLE_ADMIN.equals(currentUser.getRoleName());
@@ -84,6 +86,8 @@ public class SalesOrderServlet extends HttpServlet {
         request.setAttribute("filterStatuses", FILTER_STATUSES);
         request.setAttribute("filterKeyword", keyword);
         request.setAttribute("filterStatus", filterStatus);
+        request.setAttribute("filterPaymentMethod", filterPaymentMethod);
+        request.setAttribute("filterPaymentStatus", filterPaymentStatus);
         request.setAttribute("pageSize", PAGE_SIZE);
 
         Map<Integer, String> orderDates = new HashMap<>();
@@ -91,8 +95,11 @@ public class SalesOrderServlet extends HttpServlet {
         String selectedOrderDate = "";
 
         try {
+            boolean hasPaymentFilter = !filterPaymentMethod.isEmpty() || !filterPaymentStatus.isEmpty();
             Map<String, Long> statusCounts = orderDAO.countByStatus();
-            long totalItems = orderDAO.countAllFiltered(keyword, filterStatus);
+            long totalItems = hasPaymentFilter
+                    ? orderDAO.countAllFiltered(keyword, filterStatus, filterPaymentMethod, filterPaymentStatus)
+                    : orderDAO.countAllFiltered(keyword, filterStatus);
             int totalPages;
             List<Order> orders;
             if (totalItems == 0) {
@@ -104,7 +111,9 @@ public class SalesOrderServlet extends HttpServlet {
                 if (currentPage > totalPages) {
                     currentPage = totalPages;
                 }
-                orders = orderDAO.findAllFiltered(keyword, filterStatus, currentPage, PAGE_SIZE);
+                orders = hasPaymentFilter
+                        ? orderDAO.findAllFiltered(keyword, filterStatus, filterPaymentMethod, filterPaymentStatus, currentPage, PAGE_SIZE)
+                        : orderDAO.findAllFiltered(keyword, filterStatus, currentPage, PAGE_SIZE);
                 for (Order ord : orders) {
                     orderDates.put(ord.getOrderId(), formatOrderDate(ord));
                 }
@@ -191,6 +200,10 @@ public class SalesOrderServlet extends HttpServlet {
                 }
                 orderDAO.updateOrderStatus(orderId, nextStatus, currentUser.getUserId(), isAdmin);
                 response.sendRedirect(ctx + "/staff/sales/orders?id=" + orderId + "&message=updated");
+            } else if ("confirm_payment".equals(action)) {
+                // Lấy staffId trực tiếp từ sessionScope.currentUser, tuyệt đối không nhận từ form
+                orderDAO.confirmPayment(orderId, currentUser.getUserId());
+                response.sendRedirect(ctx + "/staff/sales/orders?id=" + orderId + "&message=payment_confirmed");
             } else if ("cancel".equals(action)) {
                 orderDAO.updateOrderStatus(orderId, Order.STATUS_CANCELLED, currentUser.getUserId(), isAdmin);
                 response.sendRedirect(ctx + "/staff/sales/orders?id=" + orderId + "&message=cancelled");
@@ -245,6 +258,16 @@ public class SalesOrderServlet extends HttpServlet {
     private String normalizeFilterStatus(String raw) {
         String upper = trimParam(raw).toUpperCase(Locale.ROOT);
         return OrderDAO.VALID_STATUSES.contains(upper) ? upper : "";
+    }
+
+    private String normalizeFilterPaymentMethod(String raw) {
+        String normalized = OrderDAO.normalizeValidPaymentMethod(raw);
+        return normalized != null ? normalized : "";
+    }
+
+    private String normalizeFilterPaymentStatus(String raw) {
+        String normalized = OrderDAO.normalizeValidPaymentStatus(raw);
+        return normalized != null ? normalized : "";
     }
 
     private Integer parsePositiveInt(String raw) {
