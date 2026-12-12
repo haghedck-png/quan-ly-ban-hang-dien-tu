@@ -4,6 +4,7 @@ import com.coretech.dao.CategoryDAO;
 import com.coretech.dao.WarehouseDAO;
 import com.coretech.entity.Category;
 import com.coretech.entity.Product;
+import com.coretech.entity.StockAudit;
 import com.coretech.entity.StockReceipt;
 import com.coretech.entity.Supplier;
 import com.coretech.entity.User;
@@ -26,7 +27,6 @@ import java.util.Map;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-// Controller quản lý kho, cảnh báo tồn kho và nhập/điều chỉnh tồn kho (/staff/warehouse — RBAC: ADMIN & WAREHOUSE)
 @WebServlet("/staff/warehouse")
 public class WarehouseServlet extends HttpServlet {
 
@@ -37,8 +37,9 @@ public class WarehouseServlet extends HttpServlet {
     private static final String FORBIDDEN_VIEW = "/WEB-INF/views/common/403.jsp";
     private static final int PAGE_SIZE = 10;
     private static final int MAX_KEYWORD_LENGTH = 100;
-    private static final int RECENT_RECEIPTS_LIMIT = 8;
+    private static final int RECENT_HISTORY_LIMIT = 12;
     private static final DateTimeFormatter RECEIPT_DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private static final DateTimeFormatter DATETIME_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
     private static final Logger LOGGER = Logger.getLogger(WarehouseServlet.class.getName());
 
     private final WarehouseDAO warehouseDAO;
@@ -48,7 +49,6 @@ public class WarehouseServlet extends HttpServlet {
         this(new WarehouseDAO(), new CategoryDAO());
     }
 
-    // Constructor phục vụ kiểm thử đơn vị với stub DAO
     WarehouseServlet(WarehouseDAO warehouseDAO, CategoryDAO categoryDAO) {
         this.warehouseDAO = warehouseDAO;
         this.categoryDAO = categoryDAO;
@@ -81,6 +81,8 @@ public class WarehouseServlet extends HttpServlet {
         request.setAttribute("pageSize", PAGE_SIZE);
 
         Map<Integer, String> receiptDates = new HashMap<>();
+        Map<Integer, String> shipmentDates = new HashMap<>();
+        Map<Integer, String> auditDates = new HashMap<>();
 
         try {
             Map<String, Long> stats = warehouseDAO.getInventoryStats();
@@ -102,11 +104,27 @@ public class WarehouseServlet extends HttpServlet {
 
             List<Category> categories = categoryDAO.findAll();
             List<Supplier> suppliers = warehouseDAO.findAllSuppliers();
-            List<StockReceipt> recentReceipts = warehouseDAO.findRecentReceipts(RECENT_RECEIPTS_LIMIT);
+            List<StockReceipt> recentReceipts = warehouseDAO.findRecentReceipts(RECENT_HISTORY_LIMIT);
             if (recentReceipts != null) {
                 for (StockReceipt sr : recentReceipts) {
                     receiptDates.put(sr.getReceiptId(),
                             sr.getReceiptDate() != null ? sr.getReceiptDate().format(RECEIPT_DATE_FORMAT) : "");
+                }
+            }
+
+            List<WarehouseDAO.ShipmentRecord> recentShipments = warehouseDAO.findRecentShipments(RECENT_HISTORY_LIMIT);
+            if (recentShipments != null) {
+                for (WarehouseDAO.ShipmentRecord sh : recentShipments) {
+                    shipmentDates.put(sh.getOrderId(),
+                            sh.getCreatedDate() != null ? sh.getCreatedDate().format(DATETIME_FORMAT) : "");
+                }
+            }
+
+            List<StockAudit> recentAudits = warehouseDAO.findRecentAudits(RECENT_HISTORY_LIMIT);
+            if (recentAudits != null) {
+                for (StockAudit a : recentAudits) {
+                    auditDates.put(a.getAuditId(),
+                            a.getCreatedDate() != null ? a.getCreatedDate().format(DATETIME_FORMAT) : "");
                 }
             }
 
@@ -118,6 +136,8 @@ public class WarehouseServlet extends HttpServlet {
             request.setAttribute("categories", categories != null ? categories : Collections.emptyList());
             request.setAttribute("suppliers", suppliers != null ? suppliers : Collections.emptyList());
             request.setAttribute("recentReceipts", recentReceipts != null ? recentReceipts : Collections.emptyList());
+            request.setAttribute("recentShipments", recentShipments != null ? recentShipments : Collections.emptyList());
+            request.setAttribute("recentAudits", recentAudits != null ? recentAudits : Collections.emptyList());
         } catch (RuntimeException e) {
             LOGGER.log(Level.SEVERE, "Loi CSDL tai WarehouseServlet (doGet)", e);
             request.setAttribute("stats", Collections.emptyMap());
@@ -128,12 +148,16 @@ public class WarehouseServlet extends HttpServlet {
             request.setAttribute("categories", Collections.emptyList());
             request.setAttribute("suppliers", Collections.emptyList());
             request.setAttribute("recentReceipts", Collections.emptyList());
+            request.setAttribute("recentShipments", Collections.emptyList());
+            request.setAttribute("recentAudits", Collections.emptyList());
             if (request.getAttribute("error") == null) {
                 request.setAttribute("error", "Hệ thống đang bận hoặc có lỗi dữ liệu khi tải thông tin kho.");
             }
         }
 
         request.setAttribute("receiptDates", receiptDates);
+        request.setAttribute("shipmentDates", shipmentDates);
+        request.setAttribute("auditDates", auditDates);
         request.getRequestDispatcher(WAREHOUSE_VIEW).forward(request, response);
     }
 
@@ -149,21 +173,45 @@ public class WarehouseServlet extends HttpServlet {
         HttpSession session = request.getSession(true);
         String action = trimParam(request.getParameter("action")).toLowerCase(Locale.ROOT);
         Integer productId = parsePositiveInt(request.getParameter("productId"));
-        Integer quantity = parseQuantity(request.getParameter("quantity"));
 
         if (productId == null) {
             session.setAttribute(SESSION_FLASH_ERROR_KEY, "Mã sản phẩm không hợp lệ.");
             response.sendRedirect(ctx + "/staff/warehouse?error=invalid_input");
             return;
         }
-        if (quantity == null) {
-            session.setAttribute(SESSION_FLASH_ERROR_KEY,
-                    "Số lượng phải là số nguyên từ 1 đến " + WarehouseDAO.MAX_ADJUST_QUANTITY + ".");
-            response.sendRedirect(ctx + "/staff/warehouse?error=invalid_input");
-            return;
-        }
 
         try {
+            if ("audit_stock".equals(action)) {
+                Integer actualQty = parseNonNegativeInt(request.getParameter("actualQuantity"), WarehouseDAO.MAX_AUDIT_QUANTITY);
+                if (actualQty == null) {
+                    session.setAttribute(SESSION_FLASH_ERROR_KEY,
+                            "Số lượng tồn thực tế phải là số nguyên không âm (0 đến " + WarehouseDAO.MAX_AUDIT_QUANTITY + ").");
+                    response.sendRedirect(ctx + "/staff/warehouse?error=invalid_input");
+                    return;
+                }
+                String note = trimParam(request.getParameter("note"));
+                if (note.length() > WarehouseDAO.MAX_AUDIT_NOTE_LENGTH) {
+                    session.setAttribute(SESSION_FLASH_ERROR_KEY,
+                            "Ghi chú kiểm kê không được vượt quá " + WarehouseDAO.MAX_AUDIT_NOTE_LENGTH + " ký tự.");
+                    response.sendRedirect(ctx + "/staff/warehouse?error=invalid_input");
+                    return;
+                }
+
+                int auditId = warehouseDAO.auditStock(productId, actualQty, currentUser.getUserId(), note);
+                session.setAttribute(SESSION_FLASH_SUCCESS_KEY,
+                        "Đã ghi nhận kiểm kê #" + auditId + " cho sản phẩm #" + productId + " (tồn thực tế: " + actualQty + ").");
+                response.sendRedirect(ctx + "/staff/warehouse?message=audited");
+                return;
+            }
+
+            Integer quantity = parseQuantity(request.getParameter("quantity"));
+            if (quantity == null) {
+                session.setAttribute(SESSION_FLASH_ERROR_KEY,
+                        "Số lượng phải là số nguyên từ 1 đến " + WarehouseDAO.MAX_ADJUST_QUANTITY + ".");
+                response.sendRedirect(ctx + "/staff/warehouse?error=invalid_input");
+                return;
+            }
+
             if ("restock".equals(action) || "import".equals(action)) {
                 String supplierRaw = trimParam(request.getParameter("supplierId"));
                 Integer supplierId = null;
@@ -188,7 +236,6 @@ public class WarehouseServlet extends HttpServlet {
                     }
                 }
 
-                // Luôn lấy warehouseStaffId từ session, tuyệt đối không nhận userId từ form
                 int receiptId = warehouseDAO.restockProduct(
                         productId, quantity, currentUser.getUserId(), supplierId, importPrice);
                 session.setAttribute(SESSION_FLASH_SUCCESS_KEY,
@@ -212,7 +259,6 @@ public class WarehouseServlet extends HttpServlet {
         }
     }
 
-    // Kiểm tra phòng thủ xác thực và phân quyền (chỉ ADMIN và WAREHOUSE)
     private User requireWarehouseOrAdmin(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         HttpSession session = request.getSession(false);
@@ -248,7 +294,8 @@ public class WarehouseServlet extends HttpServlet {
 
     private String normalizeStockFilter(String raw) {
         String normalized = trimParam(raw).toLowerCase(Locale.ROOT);
-        if ("out_of_stock".equals(normalized) || "low_stock".equals(normalized) || "in_stock".equals(normalized)) {
+        if ("out".equals(normalized) || "low".equals(normalized) || "in".equals(normalized)
+                || "out_of_stock".equals(normalized) || "low_stock".equals(normalized) || "in_stock".equals(normalized)) {
             return normalized;
         }
         return "all";
@@ -260,6 +307,19 @@ public class WarehouseServlet extends HttpServlet {
             return null;
         }
         return parsed;
+    }
+
+    private Integer parseNonNegativeInt(String raw, int max) {
+        String trimmed = trimParam(raw);
+        if (trimmed.isEmpty() || !trimmed.matches("^\\d{1,9}$")) {
+            return null;
+        }
+        try {
+            int val = Integer.parseInt(trimmed);
+            return (val >= 0 && val <= max) ? val : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private BigDecimal parseValidPrice(String raw) {

@@ -18,6 +18,7 @@
         <class>com.coretech.entity.Supplier</class>
         <class>com.coretech.entity.StockReceipt</class>
         <class>com.coretech.entity.StockReceiptDetail</class>
+        <class>com.coretech.entity.StockAudit</class>
         <class>com.coretech.entity.WarrantyRequest</class>
         <class>com.coretech.entity.Promotion</class>
 

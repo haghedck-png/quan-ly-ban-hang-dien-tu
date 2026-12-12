@@ -1,6 +1,7 @@
 package com.coretech.dao;
 
 import com.coretech.entity.Product;
+import com.coretech.entity.StockAudit;
 import com.coretech.entity.StockReceipt;
 import com.coretech.entity.StockReceiptDetail;
 import com.coretech.entity.Supplier;
@@ -11,7 +12,9 @@ import jakarta.persistence.Query;
 
 import java.math.BigDecimal;
 import java.sql.Date;
+import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -20,11 +23,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-// DAO quản lý kho, cảnh báo tồn kho, nhập kho ghi phiếu (StockReceipts + StockReceiptDetails) và điều chỉnh giảm nguyên tử
 public class WarehouseDAO {
 
     public static final int LOW_STOCK_THRESHOLD = 5;
     public static final int MAX_ADJUST_QUANTITY = 10000;
+    public static final int MAX_AUDIT_QUANTITY = 1000000;
+    public static final int MAX_AUDIT_NOTE_LENGTH = 500;
 
     private static final String SELECT_INVENTORY_SQL =
             "SELECT p.product_id, p.category_id, p.product_name, p.specs, p.price, "
@@ -32,7 +36,6 @@ public class WarehouseDAO {
           + "FROM Products p "
           + "LEFT JOIN Categories c ON p.category_id = c.category_id ";
 
-    // Ngoại lệ nghiệp vụ kho (số lượng không hợp lệ, sản phẩm không tồn tại, giảm vượt tồn kho)
     public static class WarehouseBusinessException extends RuntimeException {
         private static final long serialVersionUID = 1L;
 
@@ -41,7 +44,72 @@ public class WarehouseDAO {
         }
     }
 
-    // Lấy danh sách tồn kho có lọc & phân trang, ưu tiên hết hàng / sắp hết lên đầu (chống tràn offset)
+    public static class ShipmentRecord {
+        private int orderId;
+        private LocalDateTime createdDate;
+        private String customerName;
+        private String staffName;
+        private String status;
+        private String productSummary;
+        private int totalQuantity;
+
+        public int getOrderId() {
+            return orderId;
+        }
+
+        public void setOrderId(int orderId) {
+            this.orderId = orderId;
+        }
+
+        public LocalDateTime getCreatedDate() {
+            return createdDate;
+        }
+
+        public void setCreatedDate(LocalDateTime createdDate) {
+            this.createdDate = createdDate;
+        }
+
+        public String getCustomerName() {
+            return customerName;
+        }
+
+        public void setCustomerName(String customerName) {
+            this.customerName = customerName;
+        }
+
+        public String getStaffName() {
+            return staffName;
+        }
+
+        public void setStaffName(String staffName) {
+            this.staffName = staffName;
+        }
+
+        public String getStatus() {
+            return status;
+        }
+
+        public void setStatus(String status) {
+            this.status = status;
+        }
+
+        public String getProductSummary() {
+            return productSummary;
+        }
+
+        public void setProductSummary(String productSummary) {
+            this.productSummary = productSummary;
+        }
+
+        public int getTotalQuantity() {
+            return totalQuantity;
+        }
+
+        public void setTotalQuantity(int totalQuantity) {
+            this.totalQuantity = totalQuantity;
+        }
+    }
+
     @SuppressWarnings("unchecked")
     public List<Product> findInventoryFiltered(String keyword, Integer categoryId,
                                                String stockFilter, int page, int pageSize) {
@@ -76,7 +144,6 @@ public class WarehouseDAO {
         }
     }
 
-    // Đếm tổng sản phẩm khớp bộ lọc kho phục vụ phân trang
     public long countInventoryFiltered(String keyword, Integer categoryId, String stockFilter) {
         String trimmedKw = normalizeKeyword(keyword);
         String sql = "SELECT COUNT(*) FROM Products p "
@@ -94,17 +161,18 @@ public class WarehouseDAO {
         }
     }
 
-    // Thống kê nhanh tồn kho: tổng SP, hết hàng (=0), sắp hết (1..5), tổng đơn vị tồn
     public Map<String, Long> getInventoryStats() {
         Map<String, Long> stats = new HashMap<>();
         stats.put("totalProducts", 0L);
         stats.put("outOfStockCount", 0L);
         stats.put("lowStockCount", 0L);
+        stats.put("inStockCount", 0L);
         stats.put("totalUnits", 0L);
 
         String sql = "SELECT COUNT(*), "
                 + "ISNULL(SUM(CASE WHEN stock_quantity = 0 THEN 1 ELSE 0 END), 0), "
                 + "ISNULL(SUM(CASE WHEN stock_quantity > 0 AND stock_quantity <= 5 THEN 1 ELSE 0 END), 0), "
+                + "ISNULL(SUM(CASE WHEN stock_quantity > 5 THEN 1 ELSE 0 END), 0), "
                 + "ISNULL(SUM(CAST(stock_quantity AS BIGINT)), 0) "
                 + "FROM Products";
 
@@ -115,7 +183,8 @@ public class WarehouseDAO {
                 stats.put("totalProducts", toLong(row[0]));
                 stats.put("outOfStockCount", toLong(row[1]));
                 stats.put("lowStockCount", toLong(row[2]));
-                stats.put("totalUnits", toLong(row[3]));
+                stats.put("inStockCount", toLong(row[3]));
+                stats.put("totalUnits", toLong(row[4]));
             }
             return stats;
         } finally {
@@ -123,18 +192,10 @@ public class WarehouseDAO {
         }
     }
 
-    // Lấy danh sách nhà cung cấp phục vụ chọn khi lập phiếu nhập kho
     public List<Supplier> findAllSuppliers() {
-        EntityManager em = JPAUtil.getEntityManager();
-        try {
-            return em.createQuery("SELECT s FROM Supplier s ORDER BY s.supplierId ASC", Supplier.class)
-                    .getResultList();
-        } finally {
-            em.close();
-        }
+        return new SupplierDAO().findAll();
     }
 
-    // Nhập thêm hàng nguyên tử trong 1 EntityTransaction: cộng dồn Products.stock_quantity + ghi StockReceipts & StockReceiptDetails
     public int restockProduct(int productId, int quantity, int warehouseStaffId,
                               Integer supplierId, BigDecimal importPrice) {
         if (productId <= 0) {
@@ -172,7 +233,6 @@ public class WarehouseDAO {
 
             BigDecimal effectiveImportPrice = (importPrice != null) ? importPrice : defaultPrice;
 
-            // Cộng dồn tồn kho nguyên tử trực tiếp tại SQL Server (chống lost update khi có đơn hàng song song)
             int updatedRows = em.createQuery(
                             "UPDATE Product p SET p.stockQuantity = p.stockQuantity + :qty WHERE p.productId = :id")
                     .setParameter("qty", quantity)
@@ -183,7 +243,6 @@ public class WarehouseDAO {
                 throw new WarehouseBusinessException("Không thể cập nhật tồn kho cho sản phẩm #" + productId + ".");
             }
 
-            // Ghi phiếu nhập kho và chi tiết phiếu nhập trong cùng 1 transaction
             StockReceipt receipt = new StockReceipt();
             receipt.setSupplierId(resolvedSupplierId);
             receipt.setWarehouseStaffId(warehouseStaffId);
@@ -211,7 +270,6 @@ public class WarehouseDAO {
         }
     }
 
-    // Giảm / xuất hủy tồn kho có điều kiện nguyên tử (tuyệt đối không cho phép tồn kho âm)
     public boolean adjustStockDown(int productId, int quantity) {
         if (productId <= 0) {
             throw new WarehouseBusinessException("Mã sản phẩm không hợp lệ.");
@@ -235,7 +293,6 @@ public class WarehouseDAO {
             int currentStock = product.getStockQuantity();
             em.detach(product);
 
-            // Trừ tồn kho có điều kiện nguyên tử WHERE stockQuantity >= :qty
             int updatedRows = em.createQuery(
                             "UPDATE Product p SET p.stockQuantity = p.stockQuantity - :qty "
                           + "WHERE p.productId = :id AND p.stockQuantity >= :qty")
@@ -261,7 +318,165 @@ public class WarehouseDAO {
         }
     }
 
-    // Lấy danh sách phiếu nhập kho gần nhất kèm nhà cung cấp, nhân viên và tóm tắt sản phẩm (không LazyInitializationException)
+    public int auditStock(int productId, int actualQuantity, int staffId, String note) {
+        if (productId <= 0) {
+            throw new WarehouseBusinessException("Mã sản phẩm kiểm kê không hợp lệ.");
+        }
+        if (staffId <= 0) {
+            throw new WarehouseBusinessException("Tài khoản nhân viên kiểm kê không hợp lệ.");
+        }
+        if (actualQuantity < 0 || actualQuantity > MAX_AUDIT_QUANTITY) {
+            throw new WarehouseBusinessException(
+                    "Số lượng tồn thực tế phải là số nguyên từ 0 đến " + MAX_AUDIT_QUANTITY + ".");
+        }
+        String trimmedNote = (note != null) ? note.trim() : "";
+        if (trimmedNote.length() > MAX_AUDIT_NOTE_LENGTH) {
+            throw new WarehouseBusinessException(
+                    "Ghi chú kiểm kê không được vượt quá " + MAX_AUDIT_NOTE_LENGTH + " ký tự.");
+        }
+
+        EntityManager em = JPAUtil.getEntityManager();
+        EntityTransaction tx = em.getTransaction();
+        try {
+            tx.begin();
+
+            Product product = em.find(Product.class, productId);
+            if (product == null) {
+                tx.rollback();
+                throw new WarehouseBusinessException("Không tìm thấy sản phẩm #" + productId + ".");
+            }
+            int systemQty = product.getStockQuantity();
+            em.detach(product);
+
+            int difference = actualQuantity - systemQty;
+            if (difference != 0 && trimmedNote.isEmpty()) {
+                tx.rollback();
+                throw new WarehouseBusinessException(
+                        "Vui lòng nhập lý do điều chỉnh khi tồn thực tế (" + actualQuantity
+                                + ") chênh lệch với tồn hệ thống (" + systemQty + ").");
+            }
+
+            int updatedRows = em.createQuery(
+                            "UPDATE Product p SET p.stockQuantity = :actual WHERE p.productId = :id")
+                    .setParameter("actual", actualQuantity)
+                    .setParameter("id", productId)
+                    .executeUpdate();
+            if (updatedRows != 1) {
+                tx.rollback();
+                throw new WarehouseBusinessException("Không thể cập nhật tồn kho kiểm kê cho sản phẩm #" + productId + ".");
+            }
+
+            StockAudit audit = new StockAudit();
+            audit.setProductId(productId);
+            audit.setStaffId(staffId);
+            audit.setSystemQuantity(systemQty);
+            audit.setActualQuantity(actualQuantity);
+            audit.setDifference(difference);
+            audit.setNote(trimmedNote.isEmpty() ? "Kiểm kê khớp tồn kho hệ thống" : trimmedNote);
+            audit.setCreatedDate(LocalDateTime.now().withNano(0));
+            em.persist(audit);
+            em.flush();
+
+            int generatedId = audit.getAuditId();
+            tx.commit();
+            return generatedId;
+        } catch (RuntimeException e) {
+            if (tx.isActive()) {
+                tx.rollback();
+            }
+            throw e;
+        } finally {
+            em.close();
+        }
+    }
+
+    public List<StockAudit> findRecentAudits(int limit) {
+        int safeLimit = limit > 0 ? Math.min(limit, 50) : 10;
+        EntityManager em = JPAUtil.getEntityManager();
+        try {
+            List<StockAudit> audits = em.createQuery(
+                            "SELECT a FROM StockAudit a JOIN FETCH a.product JOIN FETCH a.staff "
+                          + "ORDER BY a.auditId DESC",
+                            StockAudit.class)
+                    .setMaxResults(safeLimit)
+                    .getResultList();
+            for (StockAudit a : audits) {
+                a.setProductName(a.getProduct() != null ? a.getProduct().getProductName() : "Sản phẩm #" + a.getProductId());
+                a.setStaffName(a.getStaff() != null ? a.getStaff().getFullname() : "Nhân viên #" + a.getStaffId());
+                em.detach(a);
+                a.setProduct(null);
+                a.setStaff(null);
+            }
+            return audits;
+        } finally {
+            em.close();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public List<ShipmentRecord> findRecentShipments(int limit) {
+        int safeLimit = limit > 0 ? Math.min(limit, 50) : 10;
+        String sql = "SELECT o.order_id, o.created_date, cu.fullname AS customer_name, "
+                + "       st.fullname AS staff_name, o.status "
+                + "FROM Orders o "
+                + "INNER JOIN Users cu ON o.customer_id = cu.user_id "
+                + "LEFT JOIN Users st ON o.staff_id = st.user_id "
+                + "WHERE o.status IN ('SHIPPING', 'COMPLETED') "
+                + "ORDER BY o.order_id DESC "
+                + "OFFSET 0 ROWS FETCH NEXT :limit ROWS ONLY";
+
+        EntityManager em = JPAUtil.getEntityManager();
+        try {
+            List<Object[]> rows = em.createNativeQuery(sql)
+                    .setParameter("limit", safeLimit)
+                    .getResultList();
+            if (rows.isEmpty()) {
+                return Collections.emptyList();
+            }
+
+            Map<Integer, ShipmentRecord> byOrderId = new LinkedHashMap<>();
+            List<Integer> orderIds = new ArrayList<>(rows.size());
+            for (Object[] row : rows) {
+                ShipmentRecord rec = new ShipmentRecord();
+                rec.setOrderId(((Number) row[0]).intValue());
+                rec.setCreatedDate(toLocalDateTime(row[1]));
+                rec.setCustomerName((String) row[2]);
+                rec.setStaffName((String) row[3]);
+                rec.setStatus((String) row[4]);
+                byOrderId.put(rec.getOrderId(), rec);
+                orderIds.add(rec.getOrderId());
+            }
+
+            String detailSql = "SELECT od.order_id, p.product_name, od.quantity "
+                    + "FROM OrderDetails od "
+                    + "LEFT JOIN Products p ON od.product_id = p.product_id "
+                    + "WHERE od.order_id IN (:ids) "
+                    + "ORDER BY od.order_detail_id ASC";
+            List<Object[]> detailRows = em.createNativeQuery(detailSql)
+                    .setParameter("ids", orderIds)
+                    .getResultList();
+
+            Map<Integer, List<String>> parts = new HashMap<>();
+            for (Object[] d : detailRows) {
+                int oId = ((Number) d[0]).intValue();
+                String pName = d[1] != null ? (String) d[1] : "Sản phẩm";
+                int qty = ((Number) d[2]).intValue();
+                ShipmentRecord rec = byOrderId.get(oId);
+                if (rec != null) {
+                    rec.setTotalQuantity(rec.getTotalQuantity() + qty);
+                    parts.computeIfAbsent(oId, k -> new ArrayList<>()).add(pName + " (x" + qty + ")");
+                }
+            }
+            for (ShipmentRecord rec : byOrderId.values()) {
+                List<String> list = parts.get(rec.getOrderId());
+                rec.setProductSummary(list != null && !list.isEmpty() ? String.join(", ", list) : "—");
+            }
+            return new ArrayList<>(byOrderId.values());
+        } finally {
+            em.close();
+        }
+    }
+
     @SuppressWarnings("unchecked")
     public List<StockReceipt> findRecentReceipts(int limit) {
         int safeLimit = limit > 0 ? Math.min(limit, 50) : 10;
@@ -297,7 +512,6 @@ public class WarehouseDAO {
                 receiptIds.add(sr.getReceiptId());
             }
 
-            // Nạp chi tiết 1 lần cho toàn bộ phiếu vừa lấy (tránh N+1)
             String detailSql = "SELECT srd.receipt_id, p.product_name, srd.quantity, srd.import_price "
                     + "FROM StockReceiptDetails srd "
                     + "LEFT JOIN Products p ON srd.product_id = p.product_id "
@@ -355,11 +569,11 @@ public class WarehouseDAO {
             where.append(" AND (p.category_id = :categoryId OR c.parent_id = :categoryId)");
         }
         String normalized = stockFilter == null ? "" : stockFilter.trim().toLowerCase(Locale.ROOT);
-        if ("out_of_stock".equals(normalized)) {
+        if ("out".equals(normalized) || "out_of_stock".equals(normalized)) {
             where.append(" AND p.stock_quantity = 0");
-        } else if ("low_stock".equals(normalized)) {
+        } else if ("low".equals(normalized) || "low_stock".equals(normalized)) {
             where.append(" AND p.stock_quantity > 0 AND p.stock_quantity <= 5");
-        } else if ("in_stock".equals(normalized)) {
+        } else if ("in".equals(normalized) || "in_stock".equals(normalized)) {
             where.append(" AND p.stock_quantity > 5");
         }
         return where.toString();
@@ -437,5 +651,18 @@ public class WarehouseDAO {
             return ((Date) val).toLocalDate();
         }
         return LocalDate.parse(val.toString().substring(0, 10));
+    }
+
+    private LocalDateTime toLocalDateTime(Object val) {
+        if (val == null) {
+            return null;
+        }
+        if (val instanceof LocalDateTime) {
+            return (LocalDateTime) val;
+        }
+        if (val instanceof Timestamp) {
+            return ((Timestamp) val).toLocalDateTime();
+        }
+        return null;
     }
 }

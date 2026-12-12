@@ -97,6 +97,72 @@ class WarehouseDAOTest {
         assertEquals(origStock5, productDAO.findById(5).getStockQuantity());
     }
 
+    @Test
+    void auditStock_capNhatTonKhoGhiDifferenceVaChanSoAmHoacThieuLyDo() {
+        Product p5Before = productDAO.findById(5);
+        assertNotNull(p5Before);
+        int origStock = p5Before.getStockQuantity();
+        int auditId = -1;
+
+        try {
+            // Chặn số âm
+            assertThrows(WarehouseDAO.WarehouseBusinessException.class,
+                    () -> warehouseDAO.auditStock(5, -1, 3, "Số âm"));
+
+            // Chặn chênh lệch không có ghi chú lý do
+            assertThrows(WarehouseDAO.WarehouseBusinessException.class,
+                    () -> warehouseDAO.auditStock(5, origStock + 3, 3, "   "));
+
+            // Kiểm kê hợp lệ có chênh lệch (+3)
+            auditId = warehouseDAO.auditStock(5, origStock + 3, 3, "Kiểm kê thấy thừa 3 máy nguyên seal");
+            assertTrue(auditId > 0);
+            assertEquals(origStock + 3, productDAO.findById(5).getStockQuantity());
+
+            int finalAuditId = auditId;
+            List<com.coretech.entity.StockAudit> recentAudits = warehouseDAO.findRecentAudits(10);
+            com.coretech.entity.StockAudit rec = recentAudits.stream()
+                    .filter(a -> a.getAuditId() == finalAuditId)
+                    .findFirst()
+                    .orElse(null);
+            assertNotNull(rec);
+            assertEquals(origStock, rec.getSystemQuantity());
+            assertEquals(origStock + 3, rec.getActualQuantity());
+            assertEquals(3, rec.getDifference());
+            assertEquals("Trần Văn Kho", rec.getStaffName());
+
+            // Lịch sử xuất kho đọc trực tiếp từ Orders (SHIPPING/COMPLETED)
+            List<WarehouseDAO.ShipmentRecord> shipments = warehouseDAO.findRecentShipments(10);
+            assertFalse(shipments.isEmpty());
+        } finally {
+            cleanupTempAudit(auditId);
+            restoreStock(5, origStock);
+        }
+
+        assertEquals(origStock, productDAO.findById(5).getStockQuantity());
+    }
+
+    private void cleanupTempAudit(int auditId) {
+        if (auditId <= 0) {
+            return;
+        }
+        EntityManager em = JPAUtil.getEntityManager();
+        EntityTransaction tx = em.getTransaction();
+        try {
+            tx.begin();
+            em.createNativeQuery("DELETE FROM StockAudits WHERE audit_id = :id")
+                    .setParameter("id", auditId)
+                    .executeUpdate();
+            tx.commit();
+        } catch (RuntimeException e) {
+            if (tx.isActive()) {
+                tx.rollback();
+            }
+            throw e;
+        } finally {
+            em.close();
+        }
+    }
+
     private long countReceipts() {
         EntityManager em = JPAUtil.getEntityManager();
         try {

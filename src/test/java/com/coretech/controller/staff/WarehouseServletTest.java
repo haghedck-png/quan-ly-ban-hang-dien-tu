@@ -155,6 +155,40 @@ class WarehouseServletTest {
         assertNotNull(hDbGet.reqAttrs.get("error"));
     }
 
+    @Test
+    void doPost_auditStock_rbacVaValidate() throws Exception {
+        StubWarehouseDAO wDao = new StubWarehouseDAO();
+        StubCategoryDAO cDao = new StubCategoryDAO();
+
+        // SALES và CUSTOMER bị 403 khi gọi audit_stock
+        for (String role : new String[]{"SALES", "CUSTOMER"}) {
+            ServletHarness hDenied = new ServletHarness(
+                    Map.of("action", "audit_stock", "productId", "5", "actualQuantity", "3", "note", "Test"),
+                    sessionWith(userWithRole(2, role)));
+            new WarehouseServlet(wDao, cDao).doPost(hDenied.request, hDenied.response);
+            assertEquals(HttpServletResponse.SC_FORBIDDEN, hDenied.status.get());
+            assertFalse(wDao.auditCalled);
+        }
+
+        // Số âm bị chặn
+        ServletHarness hNeg = new ServletHarness(
+                Map.of("action", "audit_stock", "productId", "5", "actualQuantity", "-2", "note", "Test"),
+                sessionWith(userWithRole(3, "WAREHOUSE")));
+        new WarehouseServlet(wDao, cDao).doPost(hNeg.request, hNeg.response);
+        assertEquals("/QLBHDT/staff/warehouse?error=invalid_input", hNeg.redirectedTo.get());
+        assertFalse(wDao.auditCalled);
+
+        // WAREHOUSE gọi audit_stock hợp lệ (actualQuantity = 0 vẫn hợp lệ)
+        ServletHarness hOk = new ServletHarness(
+                Map.of("action", "audit_stock", "productId", "5", "actualQuantity", "0", "note", "Kiểm kê hết hàng"),
+                sessionWith(userWithRole(3, "WAREHOUSE")));
+        new WarehouseServlet(wDao, cDao).doPost(hOk.request, hOk.response);
+        assertEquals("/QLBHDT/staff/warehouse?message=audited", hOk.redirectedTo.get());
+        assertTrue(wDao.auditCalled);
+        assertEquals(3, wDao.lastStaffId);
+        assertEquals(0, wDao.lastActualQty);
+    }
+
     private Map<String, Object> sessionWith(User user) {
         Map<String, Object> attrs = new HashMap<>();
         attrs.put("currentUser", user);
@@ -168,8 +202,10 @@ class WarehouseServletTest {
         boolean findInventoryCalled;
         boolean restockCalled;
         boolean adjustDownCalled;
+        boolean auditCalled;
         int lastStaffId;
         int lastQty;
+        int lastActualQty;
         RuntimeException throwOnRead;
         RuntimeException throwOnWrite;
 
@@ -201,6 +237,25 @@ class WarehouseServletTest {
         @Override
         public List<StockReceipt> findRecentReceipts(int limit) {
             return Collections.emptyList();
+        }
+
+        @Override
+        public List<ShipmentRecord> findRecentShipments(int limit) {
+            return Collections.emptyList();
+        }
+
+        @Override
+        public List<com.coretech.entity.StockAudit> findRecentAudits(int limit) {
+            return Collections.emptyList();
+        }
+
+        @Override
+        public int auditStock(int productId, int actualQuantity, int staffId, String note) {
+            if (throwOnWrite != null) throw throwOnWrite;
+            auditCalled = true;
+            lastStaffId = staffId;
+            lastActualQty = actualQuantity;
+            return 1;
         }
 
         @Override

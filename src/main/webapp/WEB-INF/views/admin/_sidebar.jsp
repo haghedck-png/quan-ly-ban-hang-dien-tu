@@ -105,6 +105,20 @@
                 </span>
             </a>
 
+            <a href="${pageContext.request.contextPath}/admin/suppliers"
+               class="nav-item ${currentMenu == 'suppliers' ? 'active' : ''}"
+               <c:if test="${currentMenu == 'suppliers'}">aria-current="page"</c:if>>
+                <span class="nav-item-label">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <rect x="1" y="3" width="15" height="13" rx="1"></rect>
+                        <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                        <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                        <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                    </svg>
+                    <span>Nhà cung cấp</span>
+                </span>
+            </a>
+
             <a href="${pageContext.request.contextPath}/admin/reviews"
                class="nav-item ${currentMenu == 'reviews' ? 'active' : ''}"
                <c:if test="${currentMenu == 'reviews'}">aria-current="page"</c:if>>

@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 
 import java.io.Serializable;
 import java.math.BigDecimal;
@@ -29,6 +30,9 @@ public class Supplier implements Serializable {
 
     @Column(name = "debt_amount", nullable = false, precision = 14, scale = 0)
     private BigDecimal debtAmount = BigDecimal.ZERO;
+
+    @Transient
+    private long receiptCount;
 
     public Supplier() {
     }
@@ -70,5 +74,13 @@ public class Supplier implements Serializable {
 
     public void setDebtAmount(BigDecimal debtAmount) {
         this.debtAmount = debtAmount != null ? debtAmount : BigDecimal.ZERO;
+    }
+
+    public long getReceiptCount() {
+        return receiptCount;
+    }
+
+    public void setReceiptCount(long receiptCount) {
+        this.receiptCount = receiptCount;
     }
 }

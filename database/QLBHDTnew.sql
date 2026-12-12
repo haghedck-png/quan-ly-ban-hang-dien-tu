@@ -176,6 +176,22 @@ CREATE TABLE StockReceiptDetails (
 );
 GO
 
+-- Lịch sử kiểm kê & điều chỉnh tồn kho thực tế
+IF OBJECT_ID('dbo.StockAudits', 'U') IS NULL
+CREATE TABLE dbo.StockAudits (
+    audit_id        INT IDENTITY(1,1) PRIMARY KEY,
+    product_id      INT NOT NULL,
+    staff_id        INT NOT NULL,
+    system_quantity INT NOT NULL,
+    actual_quantity INT NOT NULL CONSTRAINT CK_StockAudits_Actual CHECK (actual_quantity >= 0),
+    difference      INT NOT NULL,
+    note            NVARCHAR(500) NULL,
+    created_date    DATETIME NOT NULL CONSTRAINT DF_StockAudits_CreatedDate DEFAULT GETDATE(),
+    CONSTRAINT FK_StockAudits_Products FOREIGN KEY (product_id) REFERENCES dbo.Products(product_id),
+    CONSTRAINT FK_StockAudits_Staff    FOREIGN KEY (staff_id)   REFERENCES dbo.Users(user_id)
+);
+GO
+
 /* ---------- 3. Dữ liệu mẫu ---------- */
 
 -- Vai trò (id 1 đến 5)
