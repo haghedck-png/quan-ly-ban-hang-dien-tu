@@ -96,6 +96,21 @@ class TechnicalWarrantyServletTest {
     }
 
     @Test
+    void doGet_hoTroBoLocStatusClosedChoLichSuBaoHanh() throws Exception {
+        StubWarrantyDAO dao = new StubWarrantyDAO();
+        dao.totalCount = 0;
+
+        ServletHarness h = new ServletHarness(
+                Map.of("status", "CLOSED"),
+                sessionWith(userWithRole(4, "TECHNICAL")));
+        new TechnicalWarrantyServlet(dao).doGet(h.request, h.response);
+
+        assertEquals(200, h.status.get());
+        assertEquals("CLOSED", dao.lastCountStatus);
+        assertEquals("CLOSED", h.reqAttrs.get("filterStatus"));
+    }
+
+    @Test
     void doPost_chuyenTrangThaiLayTechStaffIdTuSession_boQuaThamSoGiaMaoVaXuLyLoiKhongVang500() throws Exception {
         StubWarrantyDAO dao = new StubWarrantyDAO();
 

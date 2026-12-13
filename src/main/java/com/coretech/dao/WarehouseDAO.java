@@ -192,6 +192,30 @@ public class WarehouseDAO {
         }
     }
 
+    @SuppressWarnings("unchecked")
+    public List<Product> findLowOrOutOfStock(int limit) {
+        int safeLimit = limit > 0 ? Math.min(limit, 50) : 6;
+        String sql = SELECT_INVENTORY_SQL
+                + "WHERE p.stock_quantity <= :threshold "
+                + "ORDER BY p.stock_quantity ASC, p.product_id ASC "
+                + "OFFSET 0 ROWS FETCH NEXT :limit ROWS ONLY";
+
+        EntityManager em = JPAUtil.getEntityManager();
+        try {
+            List<Object[]> rows = em.createNativeQuery(sql)
+                    .setParameter("threshold", LOW_STOCK_THRESHOLD)
+                    .setParameter("limit", safeLimit)
+                    .getResultList();
+            List<Product> products = new ArrayList<>(rows.size());
+            for (Object[] row : rows) {
+                products.add(mapProductRow(row));
+            }
+            return products;
+        } finally {
+            em.close();
+        }
+    }
+
     public List<Supplier> findAllSuppliers() {
         return new SupplierDAO().findAll();
     }

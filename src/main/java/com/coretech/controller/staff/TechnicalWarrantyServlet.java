@@ -299,6 +299,9 @@ public class TechnicalWarrantyServlet extends HttpServlet {
 
     private String normalizeFilterStatus(String raw) {
         String upper = trimParam(raw).toUpperCase(Locale.ROOT);
+        if (WarrantyDAO.STATUS_FILTER_CLOSED.equals(upper)) {
+            return WarrantyDAO.STATUS_FILTER_CLOSED;
+        }
         return WarrantyDAO.VALID_STATUSES.contains(upper) ? upper : "";
     }
 

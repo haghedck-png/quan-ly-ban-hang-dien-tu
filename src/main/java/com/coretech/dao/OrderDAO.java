@@ -488,6 +488,58 @@ public class OrderDAO {
         }
     }
 
+    public long countPendingBankReconciliation() {
+        EntityManager em = JPAUtil.getEntityManager();
+        try {
+            Object val = em.createNativeQuery(
+                            "SELECT COUNT(*) FROM Orders "
+                          + "WHERE payment_method = 'BANK_TRANSFER' AND payment_status = 'UNPAID' AND status <> 'CANCELLED'")
+                    .getSingleResult();
+            return (val instanceof Number) ? ((Number) val).longValue() : 0L;
+        } finally {
+            em.close();
+        }
+    }
+
+    public long countCompletedThisMonth() {
+        LocalDate firstOfMonth = LocalDate.now().withDayOfMonth(1);
+        EntityManager em = JPAUtil.getEntityManager();
+        try {
+            Object val = em.createNativeQuery(
+                            "SELECT COUNT(*) FROM Orders "
+                          + "WHERE status = 'COMPLETED' AND created_date >= :startTs")
+                    .setParameter("startTs", Timestamp.valueOf(firstOfMonth.atStartOfDay()))
+                    .getSingleResult();
+            return (val instanceof Number) ? ((Number) val).longValue() : 0L;
+        } finally {
+            em.close();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    public List<Order> findUrgentOrdersForSales(int limit) {
+        int safeLimit = limit > 0 ? Math.min(limit, 20) : 6;
+        String sql = SELECT_STAFF_ORDER_SUMMARY_SQL
+                + "WHERE o.status = 'PENDING' "
+                + "   OR (o.payment_method = 'BANK_TRANSFER' AND o.payment_status = 'UNPAID' AND o.status <> 'CANCELLED') "
+                + "ORDER BY o.order_id DESC "
+                + "OFFSET 0 ROWS FETCH NEXT :limit ROWS ONLY";
+
+        EntityManager em = JPAUtil.getEntityManager();
+        try {
+            List<Object[]> rows = em.createNativeQuery(sql)
+                    .setParameter("limit", safeLimit)
+                    .getResultList();
+            List<Order> result = new ArrayList<>(rows.size());
+            for (Object[] row : rows) {
+                result.add(mapStaffOrderSummaryRow(row));
+            }
+            return result;
+        } finally {
+            em.close();
+        }
+    }
+
     // Xác nhận đã nhận thanh toán nguyên tử có điều kiện (UNPAID & chưa CANCELLED -> PAID)
     public boolean confirmPayment(int orderId, int staffId) {
         if (orderId <= 0) {

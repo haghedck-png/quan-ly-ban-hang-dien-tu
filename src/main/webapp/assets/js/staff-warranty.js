@@ -47,4 +47,14 @@
             }
         });
     }
+    var fallbackImgs = document.querySelectorAll('img[data-fallback-src]');
+    for (var f = 0; f < fallbackImgs.length; f++) {
+        fallbackImgs[f].addEventListener('error', function () {
+            var fallback = this.getAttribute('data-fallback-src');
+            if (fallback && this.getAttribute('data-fallback-applied') !== '1') {
+                this.setAttribute('data-fallback-applied', '1');
+                this.src = fallback;
+            }
+        });
+    }
 })();

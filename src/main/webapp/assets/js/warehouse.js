@@ -1,12 +1,15 @@
 (function () {
     'use strict';
 
-    var toggleBtn = document.getElementById('whSidebarToggle');
-    var sidebarContent = document.getElementById('whSidebarContent');
-    if (toggleBtn && sidebarContent) {
-        toggleBtn.addEventListener('click', function () {
-            var isOpen = sidebarContent.classList.toggle('is-open');
-            toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    var toggles = document.querySelectorAll('.sidebar-toggle[aria-controls]');
+    for (var s = 0; s < toggles.length; s++) {
+        toggles[s].addEventListener('click', function () {
+            var targetId = this.getAttribute('aria-controls');
+            var panel = targetId ? document.getElementById(targetId) : null;
+            if (panel) {
+                var isOpen = panel.classList.toggle('is-open');
+                this.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+            }
         });
     }
 

@@ -8,119 +8,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CoreTech - Quản lý &amp; Xử lý đơn hàng</title>
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=4">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=6">
 </head>
 <body>
 <div class="admin-layout">
-    <c:choose>
-        <c:when test="${isAdmin}">
-            <jsp:include page="../admin/_sidebar.jsp">
-                <jsp:param name="activeMenu" value="sales_orders" />
-            </jsp:include>
-        </c:when>
-        <c:otherwise>
-            <a href="#main-content" class="skip-link">Chuyển đến nội dung chính</a>
-            <aside class="admin-sidebar" aria-label="Điều hướng nhân viên bán hàng CoreTech">
-                <div class="sidebar-top">
-                    <a href="${pageContext.request.contextPath}/staff/dashboard" class="sidebar-brand">
-                        <span class="brand-mark" aria-hidden="true">CT</span>
-                        <span class="brand-text">
-                            <span class="brand-name">CORETECH</span>
-                            <span class="brand-sub">Khu vực bán hàng</span>
-                        </span>
-                    </a>
-                    <button type="button"
-                            id="staffSidebarToggle"
-                            class="sidebar-toggle"
-                            aria-expanded="false"
-                            aria-controls="staffSidebarContent"
-                            aria-label="Mở hoặc đóng menu điều hướng">
-                        <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
-                            <line x1="4" y1="6" x2="20" y2="6"></line>
-                            <line x1="4" y1="12" x2="20" y2="12"></line>
-                            <line x1="4" y1="18" x2="20" y2="18"></line>
-                        </svg>
-                    </button>
-                </div>
-
-                <div id="staffSidebarContent" class="sidebar-collapsible">
-                    <div class="sidebar-user">
-                        <div class="sidebar-user-name">
-                            <c:out value="${sessionScope.currentUser.fullname}" />
-                        </div>
-                        <div class="sidebar-user-meta">
-                            <span class="sidebar-user-role">
-                                <c:out value="${sessionScope.currentUser.roleName}" />
-                            </span>
-                        </div>
-                    </div>
-
-                    <nav class="sidebar-nav" aria-label="Menu nhân viên bán hàng">
-                        <div class="nav-section-label">Nghiệp vụ bán hàng</div>
-                        <a href="${pageContext.request.contextPath}/staff/dashboard" class="nav-item">
-                            <span class="nav-item-label">
-                                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-                                    <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-                                    <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-                                    <rect x="14" y="14" width="7" height="7" rx="1"></rect>
-                                </svg>
-                                <span>Tổng quan nhân viên</span>
-                            </span>
-                        </a>
-                        <a href="${pageContext.request.contextPath}/staff/sales/orders"
-                           class="nav-item active"
-                           aria-current="page">
-                            <span class="nav-item-label">
-                                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                                    <polyline points="14 2 14 8 20 8"></polyline>
-                                    <line x1="16" y1="13" x2="8" y2="13"></line>
-                                    <line x1="16" y1="17" x2="8" y2="17"></line>
-                                </svg>
-                                <span>Quản lý đơn hàng</span>
-                            </span>
-                        </a>
-                        <a href="${pageContext.request.contextPath}/staff/returns" class="nav-item">
-                            <span class="nav-item-label">
-                                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <polyline points="1 4 1 10 7 10"></polyline>
-                                    <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
-                                </svg>
-                                <span>Đổi trả &amp; Khiếu nại</span>
-                            </span>
-                        </a>
-
-                        <div class="sidebar-divider" role="separator"></div>
-                        <div class="nav-section-label">Điều hướng nhanh</div>
-                        <a href="${pageContext.request.contextPath}/home" class="nav-item">
-                            <span class="nav-item-label">
-                                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M3 10.5L12 3l9 7.5"></path>
-                                    <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path>
-                                </svg>
-                                <span>Về trang chủ</span>
-                            </span>
-                        </a>
-                    </nav>
-
-                    <div class="sidebar-footer">
-                        <form class="logout-form" method="post" action="${pageContext.request.contextPath}/logout">
-                            <input type="hidden" name="csrfToken" value="<c:out value='${sessionScope.csrfToken}' />">
-                            <button type="submit" class="btn-logout">
-                                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                                    <polyline points="16 17 21 12 16 7"></polyline>
-                                    <line x1="21" y1="12" x2="9" y2="12"></line>
-                                </svg>
-                                <span>Đăng xuất</span>
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            </aside>
-        </c:otherwise>
-    </c:choose>
+    <c:set var="ordersActiveMenu" value="${filterPaymentMethod == 'BANK_TRANSFER' and filterPaymentStatus == 'UNPAID' ? 'sales_reconcile' : 'sales_orders'}" />
+    <jsp:include page="_sidebar.jsp">
+        <jsp:param name="activeMenu" value="${ordersActiveMenu}" />
+    </jsp:include>
 
     <main id="main-content" class="admin-main" tabindex="-1">
         <header class="page-header">

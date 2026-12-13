@@ -40,6 +40,8 @@ public class WarrantyDAO {
             WarrantyRequest.STATUS_REJECTED
     );
 
+    public static final String STATUS_FILTER_CLOSED = "CLOSED";
+
     public static final Set<String> TERMINAL_STATUSES = Set.of(
             WarrantyRequest.STATUS_RETURNED,
             WarrantyRequest.STATUS_REJECTED
@@ -85,7 +87,7 @@ public class WarrantyDAO {
 
         String trimmedKw = normalizeKeyword(keyword);
         Integer numericRequestId = parseRequestIdKeyword(trimmedKw);
-        String validStatus = normalizeValidStatus(status);
+        String validStatus = normalizeFilterStatus(status);
         List<String> validTypes = sanitizeAllowedTypes(allowedTypes);
         if (allowedTypes != null && validTypes.isEmpty()) {
             return Collections.emptyList();
@@ -122,7 +124,7 @@ public class WarrantyDAO {
     public long countFilteredByTypes(String keyword, String status, Collection<String> allowedTypes) {
         String trimmedKw = normalizeKeyword(keyword);
         Integer numericRequestId = parseRequestIdKeyword(trimmedKw);
-        String validStatus = normalizeValidStatus(status);
+        String validStatus = normalizeFilterStatus(status);
         List<String> validTypes = sanitizeAllowedTypes(allowedTypes);
         if (allowedTypes != null && validTypes.isEmpty()) {
             return 0L;
@@ -574,11 +576,89 @@ public class WarrantyDAO {
         return VALID_REQUEST_TYPES.contains(upper) ? upper : null;
     }
 
+    public long countOpenByType(String requestType) {
+        String validType = normalizeValidRequestType(requestType);
+        if (validType == null) {
+            return 0L;
+        }
+        EntityManager em = JPAUtil.getEntityManager();
+        try {
+            Long cnt = em.createQuery(
+                            "SELECT COUNT(w) FROM WarrantyRequest w "
+                          + "WHERE w.requestType = :type AND w.status NOT IN (:terminal)",
+                            Long.class)
+                    .setParameter("type", validType)
+                    .setParameter("terminal", TERMINAL_STATUSES)
+                    .getSingleResult();
+            return cnt != null ? cnt : 0L;
+        } finally {
+            em.close();
+        }
+    }
+
+    public long countCompletedWarrantyThisMonth() {
+        LocalDateTime startOfMonth = LocalDateTime.now()
+                .withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0).withNano(0);
+        EntityManager em = JPAUtil.getEntityManager();
+        try {
+            Long cnt = em.createQuery(
+                            "SELECT COUNT(w) FROM WarrantyRequest w "
+                          + "WHERE w.requestType = :type "
+                          + "  AND w.status IN (:completedStatuses) "
+                          + "  AND w.createdDate >= :startOfMonth",
+                            Long.class)
+                    .setParameter("type", WarrantyRequest.TYPE_WARRANTY)
+                    .setParameter("completedStatuses", Set.of(WarrantyRequest.STATUS_DONE, WarrantyRequest.STATUS_RETURNED))
+                    .setParameter("startOfMonth", startOfMonth)
+                    .getSingleResult();
+            return cnt != null ? cnt : 0L;
+        } finally {
+            em.close();
+        }
+    }
+
+    public List<WarrantyRequest> findOpenByType(String requestType, int limit) {
+        String validType = normalizeValidRequestType(requestType);
+        if (validType == null) {
+            return Collections.emptyList();
+        }
+        int safeLimit = limit > 0 ? Math.min(limit, 20) : 6;
+        String jpql = SELECT_PROJECTION_JPQL
+                + "WHERE w.requestType = :type AND w.status NOT IN (:terminal) "
+                + "ORDER BY w.requestId DESC";
+        EntityManager em = JPAUtil.getEntityManager();
+        try {
+            List<Object[]> rows = em.createQuery(jpql, Object[].class)
+                    .setParameter("type", validType)
+                    .setParameter("terminal", TERMINAL_STATUSES)
+                    .setMaxResults(safeLimit)
+                    .getResultList();
+            List<WarrantyRequest> results = new ArrayList<>(rows.size());
+            for (Object[] row : rows) {
+                results.add(mapProjectionRow(em, row));
+            }
+            return results;
+        } finally {
+            em.close();
+        }
+    }
+
     public static String normalizeValidStatus(String raw) {
         if (raw == null || raw.trim().isEmpty()) {
             return null;
         }
         String upper = raw.trim().toUpperCase(Locale.ROOT);
+        return VALID_STATUSES.contains(upper) ? upper : null;
+    }
+
+    public static String normalizeFilterStatus(String raw) {
+        if (raw == null || raw.trim().isEmpty()) {
+            return null;
+        }
+        String upper = raw.trim().toUpperCase(Locale.ROOT);
+        if (STATUS_FILTER_CLOSED.equals(upper)) {
+            return STATUS_FILTER_CLOSED;
+        }
         return VALID_STATUSES.contains(upper) ? upper : null;
     }
 
@@ -609,7 +689,9 @@ public class WarrantyDAO {
             }
             where.append(")");
         }
-        if (validStatus != null) {
+        if (STATUS_FILTER_CLOSED.equals(validStatus)) {
+            where.append(" AND w.status IN (:closedStatuses)");
+        } else if (validStatus != null) {
             where.append(" AND w.status = :status");
         }
         if (validTypes != null && !validTypes.isEmpty()) {
@@ -626,7 +708,9 @@ public class WarrantyDAO {
                 query.setParameter("requestIdKw", numericRequestId);
             }
         }
-        if (validStatus != null) {
+        if (STATUS_FILTER_CLOSED.equals(validStatus)) {
+            query.setParameter("closedStatuses", TERMINAL_STATUSES);
+        } else if (validStatus != null) {
             query.setParameter("status", validStatus);
         }
         if (validTypes != null && !validTypes.isEmpty()) {
