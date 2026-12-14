@@ -21,6 +21,7 @@
         <class>com.coretech.entity.StockAudit</class>
         <class>com.coretech.entity.WarrantyRequest</class>
         <class>com.coretech.entity.Promotion</class>
+        <class>com.coretech.entity.ConsultationRequest</class>
 
         <properties>
             <!-- Giữ nguyên cấu trúc bảng QLBHDTnew, không tự động sửa DDL -->

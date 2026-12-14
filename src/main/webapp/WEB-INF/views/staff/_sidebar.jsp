@@ -120,6 +120,16 @@
                                 <span>Đổi trả &amp; Khiếu nại</span>
                             </span>
                         </a>
+                        <a href="${pageContext.request.contextPath}/staff/consultations"
+                           class="nav-item ${activeStaffMenu == 'consultations' ? 'active' : ''}"
+                           <c:if test="${activeStaffMenu == 'consultations'}">aria-current="page"</c:if>>
+                            <span class="nav-item-label">
+                                <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                                </svg>
+                                <span>Tư vấn cấu hình PC</span>
+                            </span>
+                        </a>
                         <a href="<c:out value='${salesCatalogUrl}' />"
                            class="nav-item ${activeStaffMenu == 'catalog_products' or activeStaffMenu == 'catalog_promotions' ? 'active' : ''}"
                            <c:if test="${activeStaffMenu == 'catalog_products' or activeStaffMenu == 'catalog_promotions'}">aria-current="page"</c:if>>

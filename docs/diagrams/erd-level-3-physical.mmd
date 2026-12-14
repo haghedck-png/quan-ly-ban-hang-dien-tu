@@ -1,0 +1,145 @@
+erDiagram
+    Roles {
+        int role_id PK "IDENTITY(1,1), NOT NULL"
+        varchar(30) role_name UK "NOT NULL, UNIQUE"
+    }
+
+    Users {
+        int user_id PK "IDENTITY(1,1), NOT NULL"
+        int role_id FK "NOT NULL, FK -> Roles(role_id)"
+        varchar(50) username UK "NOT NULL, UNIQUE"
+        varchar(100) password "NOT NULL"
+        nvarchar(100) fullname "NOT NULL"
+        varchar(100) email UK "NULL, UNIQUE WHERE email IS NOT NULL"
+        varchar(15) phone "NULL"
+        bit is_active "NOT NULL, DEFAULT 1"
+    }
+
+    Categories {
+        int category_id PK "IDENTITY(1,1), NOT NULL"
+        int parent_id FK "NULL, FK -> Categories(category_id)"
+        nvarchar(100) category_name "NOT NULL"
+    }
+
+    Products {
+        int product_id PK "IDENTITY(1,1), NOT NULL"
+        int category_id FK "NOT NULL, FK -> Categories(category_id)"
+        nvarchar(200) product_name "NOT NULL"
+        nvarchar(500) specs "NULL"
+        decimal_12_0 price "NOT NULL, CHECK >= 0"
+        int stock_quantity "NOT NULL, DEFAULT 0, CHECK >= 0"
+        bit is_available "NOT NULL, DEFAULT 1"
+        nvarchar(500) image_url "NULL"
+    }
+
+    Promotions {
+        int promo_id PK "IDENTITY(1,1), NOT NULL"
+        varchar(30) code UK "NOT NULL, UNIQUE"
+        varchar(10) discount_type "NOT NULL, CHECK ('PERCENT','AMOUNT')"
+        decimal_12_0 discount_value "NOT NULL, CHECK > 0"
+        date start_date "NOT NULL"
+        date end_date "NOT NULL, CHECK end_date >= start_date"
+    }
+
+    Orders {
+        int order_id PK "IDENTITY(1,1), NOT NULL"
+        int customer_id FK "NOT NULL, FK -> Users(user_id)"
+        int staff_id FK "NULL, FK -> Users(user_id)"
+        int promo_id FK "NULL, FK -> Promotions(promo_id)"
+        varchar(10) order_channel "NOT NULL, CHECK ('ONLINE','POS')"
+        varchar(20) status "NOT NULL, DEFAULT 'PENDING', CHECK ('PENDING','PENDING_APPROVAL','CONFIRMED','SHIPPING','COMPLETED','CANCELLED')"
+        nvarchar(255) shipping_address "NOT NULL"
+        datetime created_date "NOT NULL, DEFAULT GETDATE()"
+        varchar(20) payment_method "NOT NULL, DEFAULT 'COD', CHECK ('COD','BANK_TRANSFER')"
+        varchar(20) payment_status "NOT NULL, DEFAULT 'UNPAID', CHECK ('UNPAID','PAID')"
+    }
+
+    OrderDetails {
+        int order_detail_id PK "IDENTITY(1,1), NOT NULL"
+        int order_id FK "NOT NULL, FK -> Orders(order_id)"
+        int product_id FK "NOT NULL, FK -> Products(product_id)"
+        int quantity "NOT NULL, CHECK > 0"
+        decimal_12_0 unit_price "NOT NULL, CHECK >= 0"
+    }
+
+    Reviews {
+        int review_id PK "IDENTITY(1,1), NOT NULL"
+        int user_id FK "NOT NULL, FK -> Users(user_id)"
+        int product_id FK "NOT NULL, FK -> Products(product_id)"
+        int rating "NOT NULL, CHECK 1..5"
+        nvarchar(500) comment "NULL"
+        datetime created_date "NOT NULL, DEFAULT GETDATE()"
+    }
+
+    WarrantyRequests {
+        int request_id PK "IDENTITY(1,1), NOT NULL"
+        int order_detail_id FK "NOT NULL, FK -> OrderDetails(order_detail_id)"
+        int user_id FK "NOT NULL, FK -> Users(user_id)"
+        int tech_staff_id FK "NULL, FK -> Users(user_id)"
+        varchar(20) request_type "NOT NULL, DEFAULT 'WARRANTY', CHECK ('WARRANTY','RETURN_BASIC','RETURN_COMPLEX')"
+        nvarchar(500) issue_description "NOT NULL"
+        varchar(20) status "NOT NULL, DEFAULT 'RECEIVED', CHECK ('RECEIVED','PROCESSING','DONE','RETURNED','REJECTED')"
+        datetime created_date "NOT NULL, DEFAULT GETDATE()"
+        nvarchar(500) resolution_note "NULL"
+    }
+
+    Suppliers {
+        int supplier_id PK "IDENTITY(1,1), NOT NULL"
+        nvarchar(150) supplier_name "NOT NULL"
+        nvarchar(255) contact_info "NULL"
+        decimal_14_0 debt_amount "NOT NULL, DEFAULT 0, CHECK >= 0"
+    }
+
+    StockReceipts {
+        int receipt_id PK "IDENTITY(1,1), NOT NULL"
+        int supplier_id FK "NOT NULL, FK -> Suppliers(supplier_id)"
+        int warehouse_staff_id FK "NOT NULL, FK -> Users(user_id)"
+        date receipt_date "NOT NULL, DEFAULT GETDATE()"
+        varchar(20) status "NOT NULL, DEFAULT 'PENDING', CHECK ('PENDING','RECEIVED','CANCELLED')"
+    }
+
+    StockReceiptDetails {
+        int receipt_detail_id PK "IDENTITY(1,1), NOT NULL"
+        int receipt_id FK "NOT NULL, FK -> StockReceipts(receipt_id)"
+        int product_id FK "NOT NULL, FK -> Products(product_id)"
+        int quantity "NOT NULL, CHECK > 0"
+        decimal_12_0 import_price "NOT NULL, CHECK >= 0"
+    }
+
+    StockAudits {
+        int audit_id PK "IDENTITY(1,1), NOT NULL"
+        int product_id FK "NOT NULL, FK -> Products(product_id)"
+        int staff_id FK "NOT NULL, FK -> Users(user_id)"
+        int system_quantity "NOT NULL"
+        int actual_quantity "NOT NULL, CHECK >= 0"
+        int difference "NOT NULL"
+        nvarchar(500) note "NULL"
+        datetime created_date "NOT NULL, DEFAULT GETDATE()"
+    }
+
+    Roles ||--o{ Users : "FK_Users_Roles (role_id)"
+    Categories |o--o{ Categories : "FK_Categories_Parent (parent_id)"
+    Categories ||--o{ Products : "FK_Products_Categories (category_id)"
+
+    Users ||--o{ Orders : "FK_Orders_Customer (customer_id)"
+    Users |o--o{ Orders : "FK_Orders_Staff (staff_id)"
+    Promotions |o--o{ Orders : "FK_Orders_Promo (promo_id)"
+
+    Orders ||--|{ OrderDetails : "FK_OrderDetails_Orders (order_id)"
+    Products ||--o{ OrderDetails : "FK_OrderDetails_Products (product_id)"
+
+    Users ||--o{ Reviews : "FK_Reviews_Users (user_id)"
+    Products ||--o{ Reviews : "FK_Reviews_Products (product_id)"
+
+    OrderDetails ||--o{ WarrantyRequests : "FK_Warranty_OrderDetails (order_detail_id)"
+    Users ||--o{ WarrantyRequests : "FK_Warranty_User (user_id)"
+    Users |o--o{ WarrantyRequests : "FK_Warranty_Tech (tech_staff_id)"
+
+    Suppliers ||--o{ StockReceipts : "FK_Receipts_Suppliers (supplier_id)"
+    Users ||--o{ StockReceipts : "FK_Receipts_Staff (warehouse_staff_id)"
+
+    StockReceipts ||--|{ StockReceiptDetails : "FK_ReceiptDetails_Receipts (receipt_id)"
+    Products ||--o{ StockReceiptDetails : "FK_ReceiptDetails_Products (product_id)"
+
+    Products ||--o{ StockAudits : "FK_StockAudits_Products (product_id)"
+    Users ||--o{ StockAudits : "FK_StockAudits_Staff (staff_id)"

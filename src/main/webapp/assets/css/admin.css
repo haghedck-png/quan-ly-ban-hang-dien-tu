@@ -2567,3 +2567,105 @@ a.page-link:hover {
         grid-template-columns: 1fr;
     }
 }
+
+/* ==========================================================================
+   Tư vấn cấu hình PC phía Nhân viên (/staff/consultations)
+   ========================================================================== */
+.stats-strip-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.staff-consult-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.staff-consult-card {
+    background-color: var(--bg-canvas);
+    border: 1px solid var(--border-default);
+    border-radius: var(--radius-lg);
+    padding: var(--space-4) var(--space-5);
+}
+
+.staff-consult-head {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: var(--space-3);
+}
+
+.staff-consult-meta {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
+.staff-consult-id {
+    font-size: 15px;
+    color: var(--text-primary);
+}
+
+.staff-consult-budget {
+    font-size: 14px;
+    font-weight: 700;
+    color: #34D399;
+    font-variant-numeric: tabular-nums;
+}
+
+.consult-multiline-dark {
+    margin: 6px 0 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-primary);
+    white-space: pre-line;
+    word-break: break-word;
+}
+
+.staff-consult-reply-preview {
+    border-left-color: #38BDF8;
+}
+
+.staff-part-picker-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+    flex-wrap: wrap;
+}
+
+.staff-part-select {
+    flex: 1 1 320px;
+}
+
+.staff-consult-reply-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.staff-consult-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
+}
+
+.staff-consult-close-form {
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border-default);
+}
+
+@media (max-width: 960px) {
+    .stats-strip-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 560px) {
+    .stats-strip-4 {
+        grid-template-columns: 1fr;
+    }
+}

@@ -1,0 +1,145 @@
+erDiagram
+    Roles {
+        int role_id PK
+        string role_name UK
+    }
+
+    Users {
+        int user_id PK
+        int role_id FK
+        string username UK
+        string password
+        string fullname
+        string email UK
+        string phone
+        boolean is_active
+    }
+
+    Categories {
+        int category_id PK
+        int parent_id FK
+        string category_name
+    }
+
+    Products {
+        int product_id PK
+        int category_id FK
+        string product_name
+        string specs
+        decimal price
+        int stock_quantity
+        boolean is_available
+        string image_url
+    }
+
+    Promotions {
+        int promo_id PK
+        string code UK
+        string discount_type
+        decimal discount_value
+        date start_date
+        date end_date
+    }
+
+    Orders {
+        int order_id PK
+        int customer_id FK
+        int staff_id FK
+        int promo_id FK
+        string order_channel
+        string status
+        string shipping_address
+        datetime created_date
+        string payment_method
+        string payment_status
+    }
+
+    OrderDetails {
+        int order_detail_id PK
+        int order_id FK
+        int product_id FK
+        int quantity
+        decimal unit_price
+    }
+
+    Reviews {
+        int review_id PK
+        int user_id FK
+        int product_id FK
+        int rating
+        string comment
+        datetime created_date
+    }
+
+    WarrantyRequests {
+        int request_id PK
+        int order_detail_id FK
+        int user_id FK
+        int tech_staff_id FK
+        string request_type
+        string issue_description
+        string status
+        datetime created_date
+        string resolution_note
+    }
+
+    Suppliers {
+        int supplier_id PK
+        string supplier_name
+        string contact_info
+        decimal debt_amount
+    }
+
+    StockReceipts {
+        int receipt_id PK
+        int supplier_id FK
+        int warehouse_staff_id FK
+        date receipt_date
+        string status
+    }
+
+    StockReceiptDetails {
+        int receipt_detail_id PK
+        int receipt_id FK
+        int product_id FK
+        int quantity
+        decimal import_price
+    }
+
+    StockAudits {
+        int audit_id PK
+        int product_id FK
+        int staff_id FK
+        int system_quantity
+        int actual_quantity
+        int difference
+        string note
+        datetime created_date
+    }
+
+    Roles ||--o{ Users : "role_id (Phân quyền)"
+    Categories |o--o{ Categories : "parent_id (Danh mục cha)"
+    Categories ||--o{ Products : "category_id (Phân loại)"
+
+    Users ||--o{ Orders : "customer_id (Khách đặt hàng)"
+    Users |o--o{ Orders : "staff_id (Nhân viên xử lý)"
+    Promotions |o--o{ Orders : "promo_id (Áp dụng voucher)"
+
+    Orders ||--|{ OrderDetails : "order_id (Chi tiết đơn hàng)"
+    Products ||--o{ OrderDetails : "product_id (Sản phẩm trong đơn)"
+
+    Users ||--o{ Reviews : "user_id (Khách đánh giá)"
+    Products ||--o{ Reviews : "product_id (Sản phẩm được đánh giá)"
+
+    OrderDetails ||--o{ WarrantyRequests : "order_detail_id (Chi tiết đơn gốc)"
+    Users ||--o{ WarrantyRequests : "user_id (Khách gửi yêu cầu)"
+    Users |o--o{ WarrantyRequests : "tech_staff_id (Nhân viên phụ trách)"
+
+    Suppliers ||--o{ StockReceipts : "supplier_id (Nhà cung cấp)"
+    Users ||--o{ StockReceipts : "warehouse_staff_id (Nhân viên lập phiếu)"
+
+    StockReceipts ||--|{ StockReceiptDetails : "receipt_id (Chi tiết phiếu nhập)"
+    Products ||--o{ StockReceiptDetails : "product_id (Sản phẩm nhập kho)"
+
+    Products ||--o{ StockAudits : "product_id (Sản phẩm kiểm kê)"
+    Users ||--o{ StockAudits : "staff_id (Nhân viên kiểm kê)"

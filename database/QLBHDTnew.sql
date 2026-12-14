@@ -1,11 +1,9 @@
 /* ============================================================
    CORETECH - XÂY DỰNG WEBSITE QUẢN LÝ BÁN HÀNG ĐIỆN TỬ (SQL Server)
-   Viết theo ERD mức 2 của nhóm (12 bảng):
+   Lược đồ đồng bộ thực tế QLBHDTnew (14 bảng):
    Roles, Users, Categories, Products, Promotions, Orders, OrderDetails,
-   Reviews, WarrantyRequests, Suppliers, StockReceipts, StockReceiptDetails
-
-   Giữ nguyên tên bảng, tên cột như trong ERD. Nếu thầy yêu cầu sửa ERD
-   thì sửa đúng bảng/cột tương ứng trong file này.
+   Reviews, WarrantyRequests, Suppliers, StockReceipts, StockReceiptDetails,
+   StockAudits, ConsultationRequests
    ============================================================ */
 
 USE master;
@@ -189,6 +187,26 @@ CREATE TABLE dbo.StockAudits (
     created_date    DATETIME NOT NULL CONSTRAINT DF_StockAudits_CreatedDate DEFAULT GETDATE(),
     CONSTRAINT FK_StockAudits_Products FOREIGN KEY (product_id) REFERENCES dbo.Products(product_id),
     CONSTRAINT FK_StockAudits_Staff    FOREIGN KEY (staff_id)   REFERENCES dbo.Users(user_id)
+);
+GO
+
+-- Yêu cầu tư vấn cấu hình PC giữa Khách hàng và Nhân viên bán hàng / Quản trị viên
+IF OBJECT_ID('dbo.ConsultationRequests', 'U') IS NULL
+CREATE TABLE dbo.ConsultationRequests (
+    request_id     INT IDENTITY(1,1) PRIMARY KEY,
+    customer_id    INT NOT NULL,
+    staff_id       INT NULL,
+    purpose        NVARCHAR(100) NOT NULL,
+    budget         DECIMAL(18,2) NOT NULL CONSTRAINT CK_Consultation_Budget CHECK (budget > 0),
+    note           NVARCHAR(1000) NOT NULL,
+    status         VARCHAR(20) NOT NULL
+        CONSTRAINT DF_Consultation_Status DEFAULT 'PENDING'
+        CONSTRAINT CK_Consultation_Status CHECK (status IN ('PENDING', 'ANSWERED', 'CLOSED')),
+    recommendation NVARCHAR(2000) NULL,
+    created_date   DATETIME NOT NULL CONSTRAINT DF_Consultation_CreatedDate DEFAULT GETDATE(),
+    updated_date   DATETIME NULL,
+    CONSTRAINT FK_Consultation_Customer FOREIGN KEY (customer_id) REFERENCES dbo.Users(user_id),
+    CONSTRAINT FK_Consultation_Staff    FOREIGN KEY (staff_id)    REFERENCES dbo.Users(user_id)
 );
 GO
 

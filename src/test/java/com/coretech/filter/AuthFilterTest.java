@@ -61,7 +61,9 @@ class AuthFilterTest {
 
         assertTrue(AuthFilter.isAuthenticatedUserPath("/reviews"));
         assertTrue(AuthFilter.isAuthenticatedUserPath("/warranty-requests"));
+        assertTrue(AuthFilter.isAuthenticatedUserPath("/consultations"));
         assertTrue(AuthFilter.isSalesPath("/staff/returns"));
+        assertTrue(AuthFilter.isSalesPath("/staff/consultations"));
         assertTrue(AuthFilter.hasAccess("/admin/reviews", "ADMIN"));
         assertFalse(AuthFilter.hasAccess("/admin/reviews", "SALES"));
         assertFalse(AuthFilter.hasAccess("/admin/reviews", "CUSTOMER"));
@@ -70,10 +72,17 @@ class AuthFilterTest {
         assertFalse(AuthFilter.hasAccess("/staff/returns", "TECHNICAL"));
         assertFalse(AuthFilter.hasAccess("/staff/returns", "WAREHOUSE"));
         assertFalse(AuthFilter.hasAccess("/staff/returns", "CUSTOMER"));
+        assertTrue(AuthFilter.hasAccess("/staff/consultations", "ADMIN"));
+        assertTrue(AuthFilter.hasAccess("/staff/consultations", "SALES"));
+        assertFalse(AuthFilter.hasAccess("/staff/consultations", "TECHNICAL"));
+        assertFalse(AuthFilter.hasAccess("/staff/consultations", "WAREHOUSE"));
+        assertFalse(AuthFilter.hasAccess("/staff/consultations", "CUSTOMER"));
         assertTrue(AuthFilter.hasAccess("/reviews", "CUSTOMER"));
         assertTrue(AuthFilter.hasAccess("/warranty-requests", "CUSTOMER"));
+        assertTrue(AuthFilter.hasAccess("/consultations", "CUSTOMER"));
         assertFalse(AuthFilter.hasAccess("/reviews", null));
         assertFalse(AuthFilter.hasAccess("/warranty-requests", null));
+        assertFalse(AuthFilter.hasAccess("/consultations", null));
     }
 
     @Test

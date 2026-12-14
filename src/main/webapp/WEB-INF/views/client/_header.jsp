@@ -36,6 +36,11 @@
                    <c:if test="${currentNav == 'products'}">aria-current="page"</c:if>>
                     Sản phẩm
                 </a>
+                <a href="${pageContext.request.contextPath}/consultations"
+                   class="header-link ${currentNav == 'consultations' ? 'active' : ''}"
+                   <c:if test="${currentNav == 'consultations'}">aria-current="page"</c:if>>
+                    Tư vấn PC
+                </a>
                 <c:if test="${not empty sessionScope.currentUser}">
                     <a href="${pageContext.request.contextPath}/orders"
                        class="header-link ${currentNav == 'orders' ? 'active' : ''}"

@@ -169,6 +169,17 @@
                 </span>
             </a>
 
+            <a href="${pageContext.request.contextPath}/staff/consultations"
+               class="nav-item ${currentMenu == 'consultations' ? 'active' : ''}"
+               <c:if test="${currentMenu == 'consultations'}">aria-current="page"</c:if>>
+                <span class="nav-item-label">
+                    <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                    </svg>
+                    <span>Tư vấn cấu hình PC</span>
+                </span>
+            </a>
+
             <a href="${pageContext.request.contextPath}/staff/technical"
                class="nav-item ${currentMenu == 'technical' ? 'active' : ''}"
                <c:if test="${currentMenu == 'technical'}">aria-current="page"</c:if>>

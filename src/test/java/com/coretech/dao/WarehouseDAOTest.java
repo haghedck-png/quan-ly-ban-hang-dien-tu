@@ -24,7 +24,8 @@ class WarehouseDAOTest {
     void locTonKhoThongKeNhaCungCapVaLichSuPhieuNhap_khopDuLieuMau() {
         Map<String, Long> stats = warehouseDAO.getInventoryStats();
         assertTrue(stats.get("totalProducts") >= 12);
-        assertTrue(stats.get("outOfStockCount") >= 2, "Phải có ít nhất ID 5 và ID 12 tồn = 0");
+        assertTrue(stats.get("outOfStockCount") >= 1, "Phải có ít nhất 1 sản phẩm tồn = 0 (ID 5)");
+        assertEquals(warehouseDAO.countInventoryFiltered(null, null, "out_of_stock"), stats.get("outOfStockCount"));
         assertTrue(stats.get("lowStockCount") >= 1, "Phải có ít nhất ID 4 (tồn = 5)");
         assertTrue(stats.get("totalUnits") > 0);
 

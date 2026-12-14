@@ -1,5 +1,6 @@
 package com.coretech.controller.staff;
 
+import com.coretech.dao.ConsultationDAO;
 import com.coretech.dao.OrderDAO;
 import com.coretech.dao.WarehouseDAO;
 import com.coretech.dao.WarrantyDAO;
@@ -50,7 +51,8 @@ class StaffDashboardServletTest {
         StubOrderDAO oDao = new StubOrderDAO();
         StubWarehouseDAO whDao = new StubWarehouseDAO();
         StubWarrantyDAO wDao = new StubWarrantyDAO();
-        StaffDashboardServlet servlet = new StaffDashboardServlet(oDao, whDao, wDao);
+        StubConsultationDAO cDao = new StubConsultationDAO();
+        StaffDashboardServlet servlet = new StaffDashboardServlet(oDao, whDao, wDao, cDao);
 
         // SALES
         ServletHarness sales = new ServletHarness(sessionWith(userWithRole(2, "SALES")));
@@ -60,6 +62,7 @@ class StaffDashboardServletTest {
         assertEquals(2L, sales.reqAttrs.get("salesBankUnpaidCount"));
         assertEquals(1L, sales.reqAttrs.get("salesOpenReturnBasicCount"));
         assertEquals(7L, sales.reqAttrs.get("salesCompletedMonthCount"));
+        assertEquals(4L, sales.reqAttrs.get("salesPendingConsultationsCount"));
         assertFalse(((List<?>) sales.reqAttrs.get("urgentSalesOrders")).isEmpty());
 
         // WAREHOUSE
@@ -88,6 +91,13 @@ class StaffDashboardServletTest {
         Map<String, Object> s = new HashMap<>();
         s.put("currentUser", user);
         return s;
+    }
+
+    private static class StubConsultationDAO extends ConsultationDAO {
+        @Override
+        public Map<String, Long> countByStatus() {
+            return Map.of("ALL", 5L, "PENDING", 4L, "ANSWERED", 1L, "CLOSED", 0L);
+        }
     }
 
     private static class StubOrderDAO extends OrderDAO {

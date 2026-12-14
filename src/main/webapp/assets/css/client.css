@@ -3836,3 +3836,234 @@ a.page-link:hover {
     text-transform: uppercase;
     letter-spacing: 0.03em;
 }
+
+/* ==========================================================================
+   Tư vấn cấu hình PC (/consultations)
+   ========================================================================== */
+.consult-page-container {
+    max-width: 1080px;
+    margin: 0 auto;
+}
+
+.consult-card {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 14px;
+    padding: 24px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+
+.consult-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.consult-section-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    color: #0F172A;
+}
+
+.consult-hint-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background-color: #ECFDF5;
+    border: 1px solid #A7F3D0;
+    color: #047857;
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.consult-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 14px;
+}
+
+.budget-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.budget-preset-btn {
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid #CBD5E1;
+    background-color: #F8FAFC;
+    color: #334155;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.budget-preset-btn:hover {
+    border-color: #10B981;
+    color: #047857;
+}
+
+.budget-preset-btn.is-active {
+    background-color: #10B981;
+    border-color: #10B981;
+    color: #FFFFFF;
+}
+
+.consult-form-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+}
+
+.consult-meta-sub {
+    font-size: 13px;
+    color: #64748B;
+}
+
+.consult-list {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.consult-item-card {
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+    padding: 18px;
+    background-color: #FFFFFF;
+}
+
+.consult-item-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.consult-item-title-group,
+.consult-item-status-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.consult-item-id {
+    font-size: 15px;
+    color: #0F172A;
+}
+
+.consult-purpose-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background-color: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    color: #1D4ED8;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.consult-budget-tag {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #059669;
+    font-variant-numeric: tabular-nums;
+}
+
+.badge-consult-closed {
+    background-color: #F1F5F9;
+    border-color: #CBD5E1;
+    color: #475569;
+}
+
+.consult-note-box {
+    padding: 12px 14px;
+    border-radius: 10px;
+    background-color: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    margin-bottom: 12px;
+}
+
+.consult-reply-box {
+    padding: 14px 16px;
+    border-radius: 10px;
+    background-color: #F0FDF4;
+    border: 1px solid #A7F3D0;
+    margin-bottom: 12px;
+}
+
+.consult-reply-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+
+.consult-box-label {
+    display: inline-block;
+    font-size: 12px;
+    font-weight: 700;
+    color: #64748B;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.consult-reply-label {
+    color: #047857;
+}
+
+.consult-multiline-text {
+    margin: 6px 0 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #0F172A;
+    white-space: pre-line;
+    word-break: break-word;
+}
+
+.consult-waiting-note {
+    margin: 0 0 12px;
+    font-size: 13.5px;
+    color: #B45309;
+}
+
+.consult-item-footer {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 8px;
+    border-top: 1px solid #F1F5F9;
+}
+
+.consult-empty-state {
+    padding: 28px 18px;
+    text-align: center;
+    color: #64748B;
+    background-color: #F8FAFC;
+    border: 1px dashed #CBD5E1;
+    border-radius: 10px;
+    font-size: 14px;
+}
+
+@media (max-width: 720px) {
+    .consult-form-grid {
+        grid-template-columns: 1fr;
+    }
+}

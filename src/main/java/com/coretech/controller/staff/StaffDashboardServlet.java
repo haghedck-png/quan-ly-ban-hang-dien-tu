@@ -1,8 +1,10 @@
 package com.coretech.controller.staff;
 
+import com.coretech.dao.ConsultationDAO;
 import com.coretech.dao.OrderDAO;
 import com.coretech.dao.WarehouseDAO;
 import com.coretech.dao.WarrantyDAO;
+import com.coretech.entity.ConsultationRequest;
 import com.coretech.entity.Order;
 import com.coretech.entity.Product;
 import com.coretech.entity.User;
@@ -36,15 +38,22 @@ public class StaffDashboardServlet extends HttpServlet {
     private final OrderDAO orderDAO;
     private final WarehouseDAO warehouseDAO;
     private final WarrantyDAO warrantyDAO;
+    private final ConsultationDAO consultationDAO;
 
     public StaffDashboardServlet() {
-        this(new OrderDAO(), new WarehouseDAO(), new WarrantyDAO());
+        this(new OrderDAO(), new WarehouseDAO(), new WarrantyDAO(), new ConsultationDAO());
     }
 
     StaffDashboardServlet(OrderDAO orderDAO, WarehouseDAO warehouseDAO, WarrantyDAO warrantyDAO) {
+        this(orderDAO, warehouseDAO, warrantyDAO, new ConsultationDAO());
+    }
+
+    StaffDashboardServlet(OrderDAO orderDAO, WarehouseDAO warehouseDAO,
+                          WarrantyDAO warrantyDAO, ConsultationDAO consultationDAO) {
         this.orderDAO = orderDAO;
         this.warehouseDAO = warehouseDAO;
         this.warrantyDAO = warrantyDAO;
+        this.consultationDAO = consultationDAO;
     }
 
     @Override
@@ -87,6 +96,8 @@ public class StaffDashboardServlet extends HttpServlet {
         long bankUnpaidCount = orderDAO.countPendingBankReconciliation();
         long openReturnBasic = warrantyDAO.countOpenByType(WarrantyRequest.TYPE_RETURN_BASIC);
         long completedThisMonth = orderDAO.countCompletedThisMonth();
+        Map<String, Long> consultCounts = consultationDAO.countByStatus();
+        long pendingConsultations = getCount(consultCounts, ConsultationRequest.STATUS_PENDING);
 
         List<Order> urgentOrders = orderDAO.findUrgentOrdersForSales(URGENT_LIMIT);
         Map<Integer, String> orderDates = new HashMap<>();
@@ -99,6 +110,7 @@ public class StaffDashboardServlet extends HttpServlet {
         request.setAttribute("salesBankUnpaidCount", bankUnpaidCount);
         request.setAttribute("salesOpenReturnBasicCount", openReturnBasic);
         request.setAttribute("salesCompletedMonthCount", completedThisMonth);
+        request.setAttribute("salesPendingConsultationsCount", pendingConsultations);
         request.setAttribute("urgentSalesOrders", urgentOrders);
         request.setAttribute("urgentOrderDates", orderDates);
     }

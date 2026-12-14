@@ -9,7 +9,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CoreTech - Bảng điều khiển Nhân viên</title>
-    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=6">
+    <link rel="stylesheet" href="${pageContext.request.contextPath}/assets/css/admin.css?v=7">
 </head>
 <body>
 <div class="admin-layout">
@@ -42,6 +42,8 @@
                 <c:param name="paymentStatus" value="UNPAID" />
             </c:url>
             <c:url var="urlSalesCompleted" value="/staff/sales/orders"><c:param name="status" value="COMPLETED" /></c:url>
+            <c:url var="urlSalesConsultPending" value="/staff/consultations"><c:param name="status" value="PENDING" /></c:url>
+            <c:url var="urlSalesConsultAll" value="/staff/consultations" />
             <c:url var="urlSalesReturns" value="/staff/returns" />
             <c:url var="urlSalesOrders" value="/staff/sales/orders" />
             <c:url var="urlSalesCatalog" value="/staff/catalog"><c:param name="tab" value="products" /></c:url>
@@ -90,18 +92,17 @@
                     <div class="staff-kpi-sub">Phiếu RETURN_BASIC chưa đóng</div>
                 </a>
 
-                <a href="<c:out value='${urlSalesCompleted}' />" class="staff-kpi-card kpi-emerald">
+                <a href="<c:out value='${urlSalesConsultPending}' />" class="staff-kpi-card kpi-emerald">
                     <div class="staff-kpi-top">
-                        <span class="staff-kpi-label">Đơn hoàn tất tháng này</span>
+                        <span class="staff-kpi-label">Phiếu tư vấn PC chờ</span>
                         <span class="staff-kpi-icon" aria-hidden="true">
                             <svg class="ui-icon" viewBox="0 0 24 24">
-                                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
-                                <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                             </svg>
                         </span>
                     </div>
-                    <div class="staff-kpi-value"><c:out value="${not empty salesCompletedMonthCount ? salesCompletedMonthCount : 0}" /></div>
-                    <div class="staff-kpi-sub">Đơn COMPLETED trong tháng hiện tại</div>
+                    <div class="staff-kpi-value"><c:out value="${not empty salesPendingConsultationsCount ? salesPendingConsultationsCount : 0}" /></div>
+                    <div class="staff-kpi-sub">Trạng thái PENDING &middot; Hoàn tất tháng: <c:out value="${not empty salesCompletedMonthCount ? salesCompletedMonthCount : 0}" /> đơn</div>
                 </a>
             </section>
 
@@ -186,6 +187,31 @@
                     </div>
                     <div>
                         <a href="<c:out value='${urlSalesReturns}' />" class="btn btn-primary">Mở đổi trả</a>
+                    </div>
+                </article>
+
+                <article class="module-card">
+                    <div>
+                        <div class="module-card-head">
+                            <span class="module-icon" aria-hidden="true">
+                                <svg class="ui-icon" viewBox="0 0 24 24">
+                                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                                </svg>
+                            </span>
+                            <c:choose>
+                                <c:when test="${salesPendingConsultationsCount > 0}">
+                                    <span class="badge-work badge-work-pending"><c:out value="${salesPendingConsultationsCount}" /> cần xử lý</span>
+                                </c:when>
+                                <c:otherwise>
+                                    <span class="badge-work badge-work-clear">Đã xử lý hết</span>
+                                </c:otherwise>
+                            </c:choose>
+                        </div>
+                        <h2>Tư vấn cấu hình PC</h2>
+                        <p>Tiếp nhận yêu cầu nhu cầu và ngân sách của khách hàng, chọn nhanh linh kiện kho để gửi cấu hình đề xuất.</p>
+                    </div>
+                    <div>
+                        <a href="<c:out value='${urlSalesConsultAll}' />" class="btn btn-primary">Mở tư vấn PC</a>
                     </div>
                 </article>
 

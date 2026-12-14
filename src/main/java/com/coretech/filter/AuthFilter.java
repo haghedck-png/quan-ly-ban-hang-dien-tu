@@ -23,7 +23,8 @@ import java.util.Set;
                 "/profile", "/profile/*",
                 "/orders", "/orders/*",
                 "/reviews", "/reviews/*",
-                "/warranty-requests", "/warranty-requests/*"
+                "/warranty-requests", "/warranty-requests/*",
+                "/consultations", "/consultations/*"
         }
 )
 public class AuthFilter implements Filter {
@@ -122,7 +123,8 @@ public class AuthFilter implements Filter {
 
     public static boolean isSalesPath(String path) {
         return "/staff/sales".equals(path) || (path != null && path.startsWith("/staff/sales/"))
-                || "/staff/returns".equals(path) || (path != null && path.startsWith("/staff/returns/"));
+                || "/staff/returns".equals(path) || (path != null && path.startsWith("/staff/returns/"))
+                || "/staff/consultations".equals(path) || (path != null && path.startsWith("/staff/consultations/"));
     }
 
     public static boolean isWarehousePath(String path) {
@@ -145,7 +147,8 @@ public class AuthFilter implements Filter {
                 || "/profile".equals(path) || path.startsWith("/profile/")
                 || "/orders".equals(path) || path.startsWith("/orders/")
                 || "/reviews".equals(path) || path.startsWith("/reviews/")
-                || "/warranty-requests".equals(path) || path.startsWith("/warranty-requests/");
+                || "/warranty-requests".equals(path) || path.startsWith("/warranty-requests/")
+                || "/consultations".equals(path) || path.startsWith("/consultations/");
     }
 
     // Kiểm tra đường dẫn có nằm trong danh sách cần bảo vệ hay không

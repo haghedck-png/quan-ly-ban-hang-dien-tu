@@ -73,7 +73,11 @@ class ProductDAOTest {
         long unavailCount = productDAO.countFiltered(null, null, "unavailable");
         assertEquals(total, availCount + unavailCount);
         assertTrue(unavailCount >= 1L);
-        assertTrue(productDAO.countFiltered(null, null, "out_of_stock") >= 2L);
+        long outOfStockCount = productDAO.countFiltered(null, null, "out_of_stock");
+        assertTrue(outOfStockCount >= 1L);
+        List<Product> outOfStockList = productDAO.findFiltered(null, null, "out_of_stock", 1, 10);
+        assertFalse(outOfStockList.isEmpty());
+        assertTrue(outOfStockList.stream().allMatch(p -> p.getStockQuantity() == 0));
 
         List<Product> unavailable = productDAO.findFiltered(null, null, "unavailable", 1, 10);
         assertTrue(unavailable.stream().anyMatch(p -> p.getProductId() == 12 && !p.isAvailable()));
